@@ -1,5 +1,7 @@
 package com.github.axet.djvulibre;
 
+import android.graphics.Bitmap;
+
 import java.io.FileDescriptor;
 import java.io.FileInputStream;
 import java.io.IOException;
@@ -23,6 +25,11 @@ public class DjvuLibre {
     public static class Page {
         public int width;
         public int height;
+
+        public Page(int w, int h) {
+            this.width = w;
+            this.height = h;
+        }
     }
 
     public DjvuLibre(FileDescriptor fd) {
@@ -52,11 +59,15 @@ public class DjvuLibre {
 
     public native void create();
 
+    public native String getTitle();
+
+    public native String getAuthor();
+
     public native int getPagesCount();
 
     public native Page getPageInfo(int index);
 
-    public native byte[] renderPage(int index, int sx, int sy, int sw, int sh, int w, int h);
+    public native Bitmap renderPage(int index, int sx, int sy, int sw, int sh, int w, int h);
 
     public native void close();
 
