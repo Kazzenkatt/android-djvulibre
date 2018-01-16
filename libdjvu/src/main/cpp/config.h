@@ -98,6 +98,7 @@
 
 /* Define if pthreads are available */
 // #undef HAVE_PTHREAD
+#define pthread_cancel(x)
 
 /* Define to 1 if you have the `putc_unlocked' function. */
 #undef HAVE_PUTC_UNLOCKED
@@ -115,7 +116,7 @@
 #undef HAVE_SIGACTION
 
 /* define if the compiler comes with standard includes */
-#undef HAVE_STDINCLUDES
+// #undef HAVE_STDINCLUDES
 
 /* Define to 1 if you have the <stdint.h> header file. */
 // #undef HAVE_STDINT_H
@@ -124,7 +125,7 @@
 #undef HAVE_STDLIB_H
 
 /* Define to 1 if you have the `strerror' function. */
-#undef HAVE_STRERROR
+// #undef HAVE_STRERROR
 
 /* Define to 1 if you have the `strftime' function. */
 #undef HAVE_STRFTIME
@@ -189,7 +190,7 @@
 // #undef HAVE_WCHAR_T
 
 /* Define to 1 if you have the `wcrtomb' function. */
-#undef HAVE_WCRTOMB
+// #undef HAVE_WCRTOMB
 
 /* Define to 1 if you have the <wctype.h> header file. */
 #undef HAVE_WCTYPE_H
@@ -251,15 +252,15 @@
 /* Define for Solaris 2.5.1 so the uint32_t typedef from <sys/synch.h>,
    <pthread.h>, or <semaphore.h> is not used. If the typedef were allowed, the
    #define below would cause a syntax error. */
-// #undef _UINT32_T
+#undef _UINT32_T
 
 /* Define to the type of a signed integer type of width exactly 16 bits if
    such a type exists and the standard includes do not define it. */
-// #undef int16_t
+#undef int16_t
 
 /* Define to the type of a signed integer type of width exactly 32 bits if
    such a type exists and the standard includes do not define it. */
-// #undef int32_t
+#undef int32_t
 
 /* Define to `int' if <sys/types.h> does not define. */
 #undef pid_t
