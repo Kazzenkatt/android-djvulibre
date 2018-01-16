@@ -20,6 +20,11 @@ public class DjvuLibre {
     FileInputStream is;
     FileChannel fc;
 
+    public static class Page {
+        public int width;
+        public int height;
+    }
+
     public DjvuLibre(FileDescriptor fd) {
         this.fd = fd;
         this.is = new FileInputStream(fd);
@@ -47,9 +52,11 @@ public class DjvuLibre {
 
     public native void create();
 
-    public native int getFilesNum();
+    public native int getPagesCount();
 
-    public native byte[] renderPage(int index, int w, int h);
+    public native Page getPageInfo(int index);
+
+    public native byte[] renderPage(int index, int sx, int sy, int sw, int sh, int w, int h);
 
     public native void close();
 

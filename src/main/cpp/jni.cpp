@@ -25,7 +25,7 @@ public:
             env->ThrowNew(class_rex, "Unable to find read");
             return;
         }
-        this->methodTell= env->GetMethodID(cls, "tell", "(J)");
+        this->methodTell = env->GetMethodID(cls, "tell", "(J)");
         if (this->methodTell == NULL) {
             jclass class_rex = env->FindClass("java/lang/RuntimeException");
             env->ThrowNew(class_rex, "Unable to find tell");
@@ -63,11 +63,29 @@ Java_com_github_axet_djvulibre_DjvuLibre_create(JNIEnv *env, jobject thiz, jobje
 }
 
 JNIEXPORT jint JNICALL
-Java_com_github_axet_djvulibre_DjvuLibre_getFilesNum(JNIEnv *env, jobject thiz) {
+Java_com_github_axet_djvulibre_DjvuLibre_getPagesCount(JNIEnv *env, jobject thiz) {
     jclass cls = env->GetObjectClass(thiz);
     jfieldID fid = env->GetFieldID(cls, "handle", "J");
     djvu_t djvu = (djvu_t) env->GetLongField(thiz, fid);
-    return djvu->doc->get_pages_num();
+    return djvu->doc->wait_get_pages_num();
+}
+
+
+JNIEXPORT jobject JNICALL
+Java_com_github_axet_djvulibre_DjvuLibre_getPageInfo(JNIEnv *env, jobject thiz, jint pageIndex) {
+    jclass cls = env->GetObjectClass(thiz);
+    jfieldID fid = env->GetFieldID(cls, "handle", "J");
+    djvu_t djvu = (djvu_t) env->GetLongField(thiz, fid);
+    GP<DjVuImage> image = djvu->doc->get_page(pageIndex);
+
+    jclass pageClass = env->FindClass("com/github/axet/DjvuLibre$Page");
+    jmethodID c = env->GetMethodID(pageClass, "<init>", "void(V)");
+    jobject o = env->NewObject(pageClass, c);
+    jfieldID w = env->GetFieldID(cls, "width", "I");
+    env->SetLongField(o, w, image->get_width());
+    jfieldID h = env->GetFieldID(cls, "height", "I");
+    env->SetLongField(o, h, image->get_height());
+    return o;
 }
 
 JNIEXPORT jbyteArray JNICALL
