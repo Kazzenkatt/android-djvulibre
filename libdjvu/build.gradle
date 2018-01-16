@@ -20,7 +20,7 @@ apply plugin: 'com.github.dcendents.android-maven' // 'gradle install' task
 
 android {
     compileSdkVersion 25
-    buildToolsVersion "27.0.0"
+    buildToolsVersion "27.0.1"
 
     // http://stackoverflow.com/questions/35312743/workaround-to-link-a-shared-library-in-debug-mode-with-android-studio-v2
     defaultPublishConfig 'release'

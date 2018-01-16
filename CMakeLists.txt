@@ -18,14 +18,16 @@ add_library( # Sets the name of the library.
              # Provides a relative path to your source file(s).
              # Associated headers in the same location as their source
              # file are automatically included.
-             src/main/cpp/jni.c )
+             src/main/cpp/jni.cpp )
 
 include_directories(src/main/cpp)
+
+add_definitions(-DHAVE_CONFIG_H -DHAVE_STDINT_H -DDIR_DATADIR="./" -DHAVE_WCHAR_T -DHAVE_DIRENT_H -DHAVE_MBSTATE_T -DHAVE_WCRTOMB -DHAVE_STDINCLUDES -DHAVE_MEMCPY -DHAVE_STRCHR -DHAVE_EXCEPTIONS -DHAVE_PTHREAD -DUNIX -DHAVE_STRERROR -fexceptions)
 
 # one day we will be able to replace those lines with find_library(djvulibre-lib djvulibre)
 add_library(djvulibre SHARED IMPORTED)
 string(REPLACE "/android-djvulibre/intermediates/" "/libdjvu/intermediates/" DJVU_TARGET "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libdjvu.so")
-include_directories(libdjvu/src/main/cpp/include)
+include_directories(libdjvu/src/main/cpp)
 set_target_properties(djvulibre PROPERTIES IMPORTED_LOCATION ${DJVU_TARGET})
 
 # Searches for a specified prebuilt library and stores the path as a

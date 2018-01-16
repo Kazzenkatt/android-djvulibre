@@ -76,7 +76,7 @@ add_library( # Sets the name of the library.
              src/main/cpp//BSEncodeByteStream.cpp
              src/main/cpp//GThreads.cpp )
 
-include_directories(src/main/cpp src/main/cpp/include)
+include_directories(src/main/cpp src/main/cpp)
 
 add_definitions(-DHAVE_CONFIG_H -DHAVE_STDINT_H -DDIR_DATADIR="./" -DHAVE_WCHAR_T -DHAVE_DIRENT_H -DHAVE_MBSTATE_T -DHAVE_WCRTOMB -DHAVE_STDINCLUDES -DHAVE_MEMCPY -DHAVE_STRCHR -DHAVE_EXCEPTIONS -DHAVE_PTHREAD -DUNIX -DHAVE_STRERROR -fexceptions)
 
