@@ -90,14 +90,14 @@ Java_com_github_axet_djvulibre_DjvuLibre_getPageInfo(JNIEnv *env, jobject thiz, 
 
 JNIEXPORT jbyteArray JNICALL
 Java_com_github_axet_djvulibre_DjvuLibre_renderPage(JNIEnv *env, jobject thiz,
-                                                    jint pageIndex, jint w, jint h) {
+                                                    jint pageIndex, jint sx, jint sy, jint sw, jint sh, jint w, jint h) {
     jclass cls = env->GetObjectClass(thiz);
     jfieldID fid = env->GetFieldID(cls, "handle", "J");
     djvu_t djvu = (djvu_t) env->GetLongField(thiz, fid);
 
     GP<DjVuImage> image = djvu->doc->get_page(pageIndex);
 
-    GRect src = GRect(0, 0, image->get_width(), image->get_height());
+    GRect src = GRect(sx, sy, sw, sh);
     GRect dst = GRect(0, 0, w, h);
     GP<GPixmap> bm = image->get_pixmap(src, dst);
 
