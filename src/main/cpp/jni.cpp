@@ -158,7 +158,7 @@ Java_com_github_axet_djvulibre_DjvuLibre_getPageInfo(JNIEnv *env, jobject thiz, 
 JNIEXPORT jobject JNICALL
 Java_com_github_axet_djvulibre_DjvuLibre_renderPage(JNIEnv *env, jobject thiz,
                                                     jint pageIndex, jint sx, jint sy, jint sw,
-                                                    jint sh) {
+                                                    jint sh, int dx, int dy, int dw, int dh) {
     jclass cls = env->GetObjectClass(thiz);
     jfieldID fid = env->GetFieldID(cls, "handle", "J");
     djvu_t djvu = (djvu_t) env->GetLongField(thiz, fid);
@@ -179,36 +179,42 @@ Java_com_github_axet_djvulibre_DjvuLibre_renderPage(JNIEnv *env, jobject thiz,
         env->ThrowNew(class_rex, "Unable to create image");
         return NULL;
     }
-
-    GRect all = GRect(sx, sy, sw, sh);
-    GP<GPixmap> bm = image->get_pixmap(all, all);
-    if (!bm) {
+    image->wait_for_complete_decode();
+    if (!image->get_info()) {
         jclass class_rex = env->FindClass("java/lang/RuntimeException");
-        env->ThrowNew(class_rex, "empty bm");
+        env->ThrowNew(class_rex, "Unable to get image info");
         return NULL;
     }
 
-    int w = bm->columns();
-    int h = bm->rows();
+    GRect all = GRect(sx, sy, sw, sh);
+    GRect dst = GRect(dx, dy, dw, dh);
+    GP<GPixmap> bm = image->get_pixmap(dst, all);
+    if (bm) {
+        int w = bm->columns();
+        int h = bm->rows();
 
-    jobject bitmapObj = env->CallStaticObjectMethod(bitmapClass, createBitmapMethodID, w, h,
-                                                    rgba8888Obj);
+        jobject bitmapObj = env->CallStaticObjectMethod(bitmapClass, createBitmapMethodID, w, h,
+                                                        rgba8888Obj);
 
-    jintArray pixels = env->NewIntArray(w * h);
-    jint *buf = env->GetIntArrayElements(pixels, 0);
-    for (int y = 0; y < h; y++) {
-        GPixel *row = (*bm)[y];
-        for (int x = 0; x < w; x++) {
-            GPixel p = row[x];
-            int a = 255;
-            int yy = h - y - 1;
-            buf[yy * w + x] = (a << 24) | (p.r << 16) | (p.g << 8) | (p.b);
+        jintArray pixels = env->NewIntArray(w * h);
+        jint *buf = env->GetIntArrayElements(pixels, 0);
+        for (int y = 0; y < h; y++) {
+            GPixel *row = (*bm)[y];
+            for (int x = 0; x < w; x++) {
+                GPixel p = row[x];
+                int a = 255;
+                int yy = h - y - 1;
+                buf[yy * w + x] = (a << 24) | (p.r << 16) | (p.g << 8) | (p.b);
+            }
         }
+        env->ReleaseIntArrayElements(pixels, buf, 0);
+        env->CallVoidMethod(bitmapObj, setPixelsMid, pixels, 0, w, 0, 0, w, h);
+        return bitmapObj;
+    } else {
+        jobject bitmapObj = env->CallStaticObjectMethod(bitmapClass, createBitmapMethodID, sw, sh,
+                                                        rgba8888Obj);
+        return bitmapObj;
     }
-    env->ReleaseIntArrayElements(pixels, buf, 0);
-    env->CallVoidMethod(bitmapObj, setPixelsMid, pixels, 0, w, 0, 0, w, h);
-
-    return bitmapObj;
 }
 
 JNIEXPORT void JNICALL

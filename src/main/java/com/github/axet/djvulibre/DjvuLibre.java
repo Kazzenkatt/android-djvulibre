@@ -49,7 +49,7 @@ public class DjvuLibre {
 
     public native Page getPageInfo(int index);
 
-    public native Bitmap renderPage(int index, int sx, int sy, int sw, int sh);
+    public native Bitmap renderPage(int index, int sx, int sy, int sw, int sh, int dx, int dy, int dw, int dh);
 
     public native void close();
 
