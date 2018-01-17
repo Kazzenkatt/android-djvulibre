@@ -75,6 +75,7 @@ Java_com_github_axet_djvulibre_DjvuLibre_create(JNIEnv *env, jobject thiz) {
         env->ThrowNew(class_rex, "doc null");
         return;
     }
+    djvu->doc->wait_get_pages_num(); // wait until doc loaded
 }
 
 JNIEXPORT jint JNICALL
@@ -82,7 +83,7 @@ Java_com_github_axet_djvulibre_DjvuLibre_getPagesCount(JNIEnv *env, jobject thiz
     jclass cls = env->GetObjectClass(thiz);
     jfieldID fid = env->GetFieldID(cls, "handle", "J");
     djvu_t djvu = (djvu_t) env->GetLongField(thiz, fid);
-    return djvu->doc->wait_get_pages_num();
+    return djvu->doc->get_pages_num();
 }
 
 JNIEXPORT jstring JNICALL
@@ -98,7 +99,7 @@ Java_com_github_axet_djvulibre_DjvuLibre_getTitle(JNIEnv *env, jobject thiz) {
     if (!df)
         return NULL;
     GP<ByteStream> bs = df->get_anno();
-    if(!bs)
+    if (!bs)
         return NULL;
     GP<DjVuAnno> anno = DjVuAnno::create();
     anno->decode(bs);
@@ -120,7 +121,7 @@ Java_com_github_axet_djvulibre_DjvuLibre_getAuthor(JNIEnv *env, jobject thiz) {
     if (!df)
         return NULL;
     GP<ByteStream> bs = df->get_anno();
-    if(!bs)
+    if (!bs)
         return NULL;
     GP<DjVuAnno> anno = DjVuAnno::create();
     anno->decode(bs);
@@ -181,23 +182,31 @@ Java_com_github_axet_djvulibre_DjvuLibre_renderPage(JNIEnv *env, jobject thiz,
 
     GRect all = GRect(sx, sy, sw, sh);
     GP<GPixmap> bm = image->get_pixmap(all, all);
+    if (!bm) {
+        jclass class_rex = env->FindClass("java/lang/RuntimeException");
+        env->ThrowNew(class_rex, "empty bm");
+        return NULL;
+    }
 
-    jobject bitmapObj = env->CallStaticObjectMethod(bitmapClass, createBitmapMethodID, bm->rows(),
-                                                    bm->columns(),
+    int w = bm->columns();
+    int h = bm->rows();
+
+    jobject bitmapObj = env->CallStaticObjectMethod(bitmapClass, createBitmapMethodID, w, h,
                                                     rgba8888Obj);
 
-    jintArray pixels = env->NewIntArray(bm->rows() * bm->columns());
-    jint *buf = env->GetIntArrayElements(pixels, false);
-    for (int y = 0; y < bm->rows(); y++) {
-        for (int x = 0; x < bm->columns(); x++) {
-            GPixel p = (*bm)[y][x];
-            p.r = 255;
-            buf[y * bm->columns() + x] = (p.r << 16) | (p.g << 8) | (p.b);
+    jintArray pixels = env->NewIntArray(w * h);
+    jint *buf = env->GetIntArrayElements(pixels, 0);
+    for (int y = 0; y < h; y++) {
+        GPixel *row = (*bm)[y];
+        for (int x = 0; x < w; x++) {
+            GPixel p = row[x];
+            int a = 255;
+            int yy = h - y - 1;
+            buf[yy * w + x] = (a << 24) | (p.r << 16) | (p.g << 8) | (p.b);
         }
     }
     env->ReleaseIntArrayElements(pixels, buf, 0);
-    env->CallVoidMethod(bitmapObj, setPixelsMid, pixels, 0, bm->rows(), 0, 0, bm->rows(),
-                        bm->columns());
+    env->CallVoidMethod(bitmapObj, setPixelsMid, pixels, 0, w, 0, 0, w, h);
 
     return bitmapObj;
 }
