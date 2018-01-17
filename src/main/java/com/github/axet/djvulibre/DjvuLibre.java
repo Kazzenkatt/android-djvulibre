@@ -36,25 +36,7 @@ public class DjvuLibre {
         this.fd = fd;
         this.is = new FileInputStream(fd);
         this.fc = this.is.getChannel();
-    }
-
-    public int read(byte[] buf, int pos, int len) {
-        ByteBuffer bb = ByteBuffer.allocate(len);
-        try {
-            int r = fc.read(bb);
-            bb.get(buf, pos, len);
-            return r;
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
-    }
-
-    public long tell() {
-        try {
-            return fc.position();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
-        }
+        create();
     }
 
     public native void create();
@@ -67,8 +49,31 @@ public class DjvuLibre {
 
     public native Page getPageInfo(int index);
 
-    public native Bitmap renderPage(int index, int sx, int sy, int sw, int sh, int w, int h);
+    public native Bitmap renderPage(int index, int sx, int sy, int sw, int sh);
 
     public native void close();
+
+    private byte[] read(int len) {
+        ByteBuffer bb = ByteBuffer.allocate(len);
+        try {
+            int r = fc.read(bb);
+            if (r == -1)
+                return null;
+            bb.flip();
+            byte[] buf = new byte[r];
+            bb.get(buf, 0, buf.length);
+            return buf;
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private long tell() {
+        try {
+            return fc.position();
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
 
 }

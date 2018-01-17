@@ -20,7 +20,7 @@ public:
         this->env = env;
         this->thiz = thiz;
         jclass cls = env->GetObjectClass(thiz);
-        this->methodRead = env->GetMethodID(cls, "read", "([BII)I");
+        this->methodRead = env->GetMethodID(cls, "read", "(I)[B");
         if (this->methodRead == NULL) {
             jclass class_rex = env->FindClass("java/lang/RuntimeException");
             env->ThrowNew(class_rex, "Unable to find read");
@@ -38,7 +38,13 @@ public:
     }
 
     virtual size_t read(void *buffer, size_t sz) {
-        return (size_t) env->CallIntMethod(thiz, methodRead, buffer, sz);
+        jbyteArray ret = (jbyteArray) env->CallObjectMethod(thiz, methodRead, sz);
+        if (ret == NULL)
+            return 0;
+        jint l = env->GetArrayLength(ret);
+        env->GetByteArrayRegion(ret, 0, l, (jbyte *) buffer);
+        env->DeleteLocalRef(ret);
+        return (size_t) l;
     }
 
     virtual long tell(void) const {
@@ -47,22 +53,23 @@ public:
 };
 
 typedef struct {
-    JavaInputStream *is;
     GP<DjVuDocument> doc;
 } djvu, *djvu_t;
 
 extern "C" {
 
 JNIEXPORT void JNICALL
-Java_com_github_axet_djvulibre_DjvuLibre_create(JNIEnv *env, jobject thiz, jobject is) {
+Java_com_github_axet_djvulibre_DjvuLibre_create(JNIEnv *env, jobject thiz) {
     jclass cls = env->GetObjectClass(thiz);
     jfieldID fid = env->GetFieldID(cls, "handle", "J");
 
     djvu_t djvu = new ::djvu();
     env->SetLongField(thiz, fid, (jlong) djvu);
 
-    djvu->is = new JavaInputStream(env, is);
-    djvu->doc = DjVuDocument::create(GP<ByteStream>(djvu->is));
+    GP<ByteStream> b = GP<ByteStream>(new JavaInputStream(env, thiz));
+    if (env->ExceptionOccurred() != NULL)
+        return;
+    djvu->doc = DjVuDocument::create(b);
     if (!djvu->doc) {
         jclass class_rex = env->FindClass("java/lang/RuntimeException");
         env->ThrowNew(class_rex, "doc null");
@@ -83,7 +90,20 @@ Java_com_github_axet_djvulibre_DjvuLibre_getTitle(JNIEnv *env, jobject thiz) {
     jclass cls = env->GetObjectClass(thiz);
     jfieldID fid = env->GetFieldID(cls, "handle", "J");
     djvu_t djvu = (djvu_t) env->GetLongField(thiz, fid);
-    return env->NewStringUTF("");
+    GP<DjVmDir::File> file = djvu->doc->get_djvm_dir()->get_shared_anno_file();
+    if (!file)
+        return NULL;
+    const GUTF8String id = file->get_load_name();
+    GP<DjVuFile> df = djvu->doc->get_djvu_file(id);
+    if (!df)
+        return NULL;
+    GP<ByteStream> bs = df->get_anno();
+    if(!bs)
+        return NULL;
+    GP<DjVuAnno> anno = DjVuAnno::create();
+    anno->decode(bs);
+    const GUTF8String str = anno->ant->metadata["Title"];
+    return env->NewStringUTF((const char *) str);
 }
 
 JNIEXPORT jstring JNICALL
@@ -91,7 +111,21 @@ Java_com_github_axet_djvulibre_DjvuLibre_getAuthor(JNIEnv *env, jobject thiz) {
     jclass cls = env->GetObjectClass(thiz);
     jfieldID fid = env->GetFieldID(cls, "handle", "J");
     djvu_t djvu = (djvu_t) env->GetLongField(thiz, fid);
-    return env->NewStringUTF("");
+    GP<DjVmDir> dir = djvu->doc->get_djvm_dir();
+    GP<DjVmDir::File> file = dir->get_shared_anno_file();
+    if (!file)
+        return NULL;
+    const GUTF8String &id = file->get_load_name();
+    GP<DjVuFile> df = djvu->doc->get_djvu_file(id);
+    if (!df)
+        return NULL;
+    GP<ByteStream> bs = df->get_anno();
+    if(!bs)
+        return NULL;
+    GP<DjVuAnno> anno = DjVuAnno::create();
+    anno->decode(bs);
+    const GUTF8String str = anno->ant->metadata["Author"];
+    return env->NewStringUTF((const char *) str);
 }
 
 JNIEXPORT jobject JNICALL
@@ -111,7 +145,7 @@ Java_com_github_axet_djvulibre_DjvuLibre_getPageInfo(JNIEnv *env, jobject thiz, 
         env->ThrowNew(class_rex, "Unable to find page class");
         return NULL;
     }
-    jmethodID c = env->GetMethodID(pageClass, "<init>", "II(V)");
+    jmethodID c = env->GetMethodID(pageClass, "<init>", "(II)V");
     if (c == NULL) {
         jclass class_rex = env->FindClass("java/lang/RuntimeException");
         env->ThrowNew(class_rex, "Unable to create page");
@@ -123,7 +157,7 @@ Java_com_github_axet_djvulibre_DjvuLibre_getPageInfo(JNIEnv *env, jobject thiz, 
 JNIEXPORT jobject JNICALL
 Java_com_github_axet_djvulibre_DjvuLibre_renderPage(JNIEnv *env, jobject thiz,
                                                     jint pageIndex, jint sx, jint sy, jint sw,
-                                                    jint sh, jint w, jint h) {
+                                                    jint sh) {
     jclass cls = env->GetObjectClass(thiz);
     jfieldID fid = env->GetFieldID(cls, "handle", "J");
     djvu_t djvu = (djvu_t) env->GetLongField(thiz, fid);
@@ -136,27 +170,36 @@ Java_com_github_axet_djvulibre_DjvuLibre_renderPage(JNIEnv *env, jobject thiz,
     jclass bitmapClass = env->FindClass("android/graphics/Bitmap");
     jmethodID createBitmapMethodID = env->GetStaticMethodID(bitmapClass, "createBitmap",
                                                             "(IILandroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;");
-    jobject bitmapObj = env->CallStaticObjectMethod(bitmapClass, createBitmapMethodID, w, h,
-                                                    rgba8888Obj);
-
-    jmethodID setPixelsMid = env->GetMethodID(bitmapClass, "setPixel", "(III)V");
+    jmethodID setPixelsMid = env->GetMethodID(bitmapClass, "setPixels", "([IIIIIII)V");
 
     GP<DjVuImage> image = djvu->doc->get_page(pageIndex);
+    if (!image) {
+        jclass class_rex = env->FindClass("java/lang/RuntimeException");
+        env->ThrowNew(class_rex, "Unable to create image");
+        return NULL;
+    }
 
-    GRect src = GRect(sx, sy, sw, sh);
-    GRect dst = GRect(0, 0, w, h);
-    GP<GPixmap> bm = image->get_pixmap(src, dst);
+    GRect all = GRect(sx, sy, sw, sh);
+    GP<GPixmap> bm = image->get_pixmap(all, all);
 
-    int outlen = bm->rows() * bm->columns();
-    jbyteArray ret = env->NewByteArray(outlen);
+    jobject bitmapObj = env->CallStaticObjectMethod(bitmapClass, createBitmapMethodID, bm->rows(),
+                                                    bm->columns(),
+                                                    rgba8888Obj);
+
+    jintArray pixels = env->NewIntArray(bm->rows() * bm->columns());
+    jint *buf = env->GetIntArrayElements(pixels, false);
     for (int y = 0; y < bm->rows(); y++) {
         for (int x = 0; x < bm->columns(); x++) {
             GPixel p = (*bm)[y][x];
-            env->CallVoidMethod(bitmapObj, setPixelsMid, x, y, (p.r << 16) | (p.g << 8) | p.b);
+            p.r = 255;
+            buf[y * bm->columns() + x] = (p.r << 16) | (p.g << 8) | (p.b);
         }
     }
+    env->ReleaseIntArrayElements(pixels, buf, 0);
+    env->CallVoidMethod(bitmapObj, setPixelsMid, pixels, 0, bm->rows(), 0, 0, bm->rows(),
+                        bm->columns());
 
-    return ret;
+    return bitmapObj;
 }
 
 JNIEXPORT void JNICALL
