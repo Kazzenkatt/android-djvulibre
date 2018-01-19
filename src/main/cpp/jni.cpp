@@ -8,6 +8,8 @@
 #include <DjVuNavDir.h>
 #include <ByteStream.h>
 #include <DjVuDocument.h>
+#include <ddjvuapi.h>
+#include <GBitmap.h>
 
 class JavaInputStream : public ByteStream {
     JNIEnv *env;
@@ -55,6 +57,38 @@ public:
 typedef struct {
     GP<DjVuDocument> doc;
 } djvu, *djvu_t;
+
+static void
+fmt_convert_row(unsigned char *p, unsigned char g[256][4], int w, jint *buf) {
+    while (--w >= 0) {
+        int a = 255;
+        buf[0] = (a << 24) | (g[*p][2] << 16) | (g[*p][1] << 8) | (g[*p][0]);
+        buf += 1;
+        p += 1;
+    }
+}
+
+static void
+fmt_convert(GBitmap *bm, jint *buffer, int rowsize) {
+    int w = bm->columns();
+    int h = bm->rows();
+    int m = bm->get_grays();
+    // Gray levels
+    int i;
+    unsigned char g[256][4];
+    const GPixel &wh = GPixel::WHITE;
+    for (i = 0; i < m; i++) {
+        g[i][0] = wh.b - (i * wh.b + (m - 1) / 2) / (m - 1);
+        g[i][1] = wh.g - (i * wh.g + (m - 1) / 2) / (m - 1);
+        g[i][2] = wh.r - (i * wh.r + (m - 1) / 2) / (m - 1);
+        g[i][3] = (5 * g[i][2] + 9 * g[i][1] + 2 * g[i][0]) >> 4;
+    }
+    for (i = m; i < 256; i++)
+        g[i][0] = g[i][1] = g[i][2] = g[i][3] = 0;
+
+    for (int r = h - 1; r >= 0; r--, buffer += rowsize)
+        fmt_convert_row((*bm)[r], g, w, buffer);
+}
 
 extern "C" {
 
@@ -188,18 +222,18 @@ Java_com_github_axet_djvulibre_DjvuLibre_renderPage(JNIEnv *env, jobject thiz,
 
     GRect all = GRect(sx, sy, sw, sh);
     GRect dst = GRect(dx, dy, dw, dh);
-    GP<GPixmap> bm = image->get_pixmap(dst, all);
-    if (bm) {
-        int w = bm->columns();
-        int h = bm->rows();
+
+    GP<GPixmap> pm = image->get_pixmap(dst, all);
+    if (pm) {
+        int w = pm->columns();
+        int h = pm->rows();
 
         jobject bitmapObj = env->CallStaticObjectMethod(bitmapClass, createBitmapMethodID, w, h,
                                                         rgba8888Obj);
-
         jintArray pixels = env->NewIntArray(w * h);
         jint *buf = env->GetIntArrayElements(pixels, 0);
         for (int y = 0; y < h; y++) {
-            GPixel *row = (*bm)[y];
+            GPixel *row = (*pm)[y];
             for (int x = 0; x < w; x++) {
                 GPixel p = row[x];
                 int a = 255;
@@ -210,11 +244,24 @@ Java_com_github_axet_djvulibre_DjvuLibre_renderPage(JNIEnv *env, jobject thiz,
         env->ReleaseIntArrayElements(pixels, buf, 0);
         env->CallVoidMethod(bitmapObj, setPixelsMid, pixels, 0, w, 0, 0, w, h);
         return bitmapObj;
-    } else {
-        jobject bitmapObj = env->CallStaticObjectMethod(bitmapClass, createBitmapMethodID, sw, sh,
+    }
+
+    GP<GBitmap> bm = image->get_bitmap(dst, all);
+    if (bm) {
+        int w = bm->columns();
+        int h = bm->rows();
+
+        jobject bitmapObj = env->CallStaticObjectMethod(bitmapClass, createBitmapMethodID, w, h,
                                                         rgba8888Obj);
+        jintArray pixels = env->NewIntArray(w * h);
+        jint *buf = env->GetIntArrayElements(pixels, 0);
+        fmt_convert(bm, buf, w);
+        env->ReleaseIntArrayElements(pixels, buf, 0);
+        env->CallVoidMethod(bitmapObj, setPixelsMid, pixels, 0, w, 0, 0, w, h);
         return bitmapObj;
     }
+
+    return NULL;
 }
 
 JNIEXPORT void JNICALL
