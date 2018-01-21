@@ -10,6 +10,9 @@
 #include <DjVuDocument.h>
 #include <ddjvuapi.h>
 #include <GBitmap.h>
+#include <android/native_window.h>
+#include <android/native_window_jni.h>
+#include <android/bitmap.h>
 
 class JavaInputStream : public ByteStream {
     JNIEnv *env;
@@ -189,35 +192,46 @@ Java_com_github_axet_djvulibre_DjvuLibre_getPageInfo(JNIEnv *env, jobject thiz, 
     return env->NewObject(pageClass, c, image->get_width(), image->get_height());
 }
 
-JNIEXPORT jobject JNICALL
-Java_com_github_axet_djvulibre_DjvuLibre_renderPage(JNIEnv *env, jobject thiz,
+JNIEXPORT void JNICALL
+Java_com_github_axet_djvulibre_DjvuLibre_renderPage(JNIEnv *env, jobject thiz, jobject bm,
                                                     jint pageIndex, jint sx, jint sy, jint sw,
                                                     jint sh, int dx, int dy, int dw, int dh) {
     jclass cls = env->GetObjectClass(thiz);
     jfieldID fid = env->GetFieldID(cls, "handle", "J");
     djvu_t djvu = (djvu_t) env->GetLongField(thiz, fid);
 
-    jclass bitmapConfig = env->FindClass("android/graphics/Bitmap$Config");
-    jfieldID rgba8888FieldID = env->GetStaticFieldID(bitmapConfig, "ARGB_8888",
-                                                     "Landroid/graphics/Bitmap$Config;");
-    jobject rgba8888Obj = env->GetStaticObjectField(bitmapConfig, rgba8888FieldID);
-
-    jclass bitmapClass = env->FindClass("android/graphics/Bitmap");
-    jmethodID createBitmapMethodID = env->GetStaticMethodID(bitmapClass, "createBitmap",
-                                                            "(IILandroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;");
-    jmethodID setPixelsMid = env->GetMethodID(bitmapClass, "setPixels", "([IIIIIII)V");
-
     GP<DjVuImage> image = djvu->doc->get_page(pageIndex);
     if (!image) {
         jclass class_rex = env->FindClass("java/lang/RuntimeException");
         env->ThrowNew(class_rex, "Unable to create image");
-        return NULL;
+        return;
     }
     image->wait_for_complete_decode();
     if (!image->get_info()) {
         jclass class_rex = env->FindClass("java/lang/RuntimeException");
         env->ThrowNew(class_rex, "Unable to get image info");
-        return NULL;
+        return;
+    }
+
+    AndroidBitmapInfo info;
+    int ret;
+    if((ret = AndroidBitmap_getInfo(env, bm, &info)) < 0) {
+        jclass class_rex = env->FindClass("java/lang/RuntimeException");
+        env->ThrowNew(class_rex, strerror(ret * -1));
+        return;
+    }
+
+    if(info.format != ANDROID_BITMAP_FORMAT_RGBA_8888 && info.format != ANDROID_BITMAP_FORMAT_RGB_565){
+        jclass class_rex = env->FindClass("java/lang/RuntimeException");
+        env->ThrowNew(class_rex, "not supported format");
+        return;
+    }
+
+    int *buf;
+    if( (ret = AndroidBitmap_lockPixels(env, bm, (void**)&buf)) != 0 ){
+        jclass class_rex = env->FindClass("java/lang/RuntimeException");
+        env->ThrowNew(class_rex, strerror(ret * -1));
+        return;
     }
 
     GRect all = GRect(sx, sy, sw, sh);
@@ -228,10 +242,6 @@ Java_com_github_axet_djvulibre_DjvuLibre_renderPage(JNIEnv *env, jobject thiz,
         int w = pm->columns();
         int h = pm->rows();
 
-        jobject bitmapObj = env->CallStaticObjectMethod(bitmapClass, createBitmapMethodID, w, h,
-                                                        rgba8888Obj);
-        jintArray pixels = env->NewIntArray(w * h);
-        jint *buf = env->GetIntArrayElements(pixels, 0);
         for (int y = 0; y < h; y++) {
             GPixel *row = (*pm)[y];
             for (int x = 0; x < w; x++) {
@@ -241,27 +251,15 @@ Java_com_github_axet_djvulibre_DjvuLibre_renderPage(JNIEnv *env, jobject thiz,
                 buf[yy * w + x] = (a << 24) | (p.r << 16) | (p.g << 8) | (p.b);
             }
         }
-        env->ReleaseIntArrayElements(pixels, buf, 0);
-        env->CallVoidMethod(bitmapObj, setPixelsMid, pixels, 0, w, 0, 0, w, h);
-        return bitmapObj;
+    } else {
+        GP<GBitmap> bm = image->get_bitmap(dst, all);
+        if (bm) {
+            int w = bm->columns();
+            int h = bm->rows();
+            fmt_convert(bm, buf, w);
+        }
     }
-
-    GP<GBitmap> bm = image->get_bitmap(dst, all);
-    if (bm) {
-        int w = bm->columns();
-        int h = bm->rows();
-
-        jobject bitmapObj = env->CallStaticObjectMethod(bitmapClass, createBitmapMethodID, w, h,
-                                                        rgba8888Obj);
-        jintArray pixels = env->NewIntArray(w * h);
-        jint *buf = env->GetIntArrayElements(pixels, 0);
-        fmt_convert(bm, buf, w);
-        env->ReleaseIntArrayElements(pixels, buf, 0);
-        env->CallVoidMethod(bitmapObj, setPixelsMid, pixels, 0, w, 0, 0, w, h);
-        return bitmapObj;
-    }
-
-    return NULL;
+    AndroidBitmap_unlockPixels(env, bm);
 }
 
 JNIEXPORT void JNICALL

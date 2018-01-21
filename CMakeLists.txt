@@ -22,7 +22,7 @@ add_library( # Sets the name of the library.
 
 include_directories(src/main/cpp)
 
-add_definitions(-DHAVE_CONFIG_H -DHAVE_STDINT_H -DDIR_DATADIR="./" -DHAVE_WCHAR_T -DHAVE_DIRENT_H -DHAVE_MBSTATE_T -DHAVE_WCRTOMB -DHAVE_STDINCLUDES -DHAVE_MEMCPY -DHAVE_STRCHR -DHAVE_EXCEPTIONS -DHAVE_PTHREAD -DUNIX -DHAVE_STRERROR -fexceptions)
+add_definitions(-DHAVE_CONFIG_H)
 
 # one day we will be able to replace those lines with find_library(djvulibre-lib djvulibre)
 add_library(djvulibre SHARED IMPORTED)
@@ -36,12 +36,9 @@ set_target_properties(djvulibre PROPERTIES IMPORTED_LOCATION ${DJVU_TARGET})
 # you want to add. CMake verifies that the library exists before
 # completing its build.
 
-find_library( # Sets the name of the path variable.
-              log-lib
-
-              # Specifies the name of the NDK library that
-              # you want CMake to locate.
-              log )
+find_library( log-lib log )
+find_library( android-lib android )
+find_library( jnigraphics-lib jnigraphics )
 
 # Specifies libraries CMake should link to your target library. You
 # can link multiple libraries, such as libraries you define in the
@@ -52,5 +49,5 @@ target_link_libraries( # Specifies the target library.
 
                        # Links the target library to the log library
                        # included in the NDK.
-                       ${log-lib} djvulibre)
+                       ${log-lib} ${android-lib} ${jnigraphics-lib} djvulibre)
 
