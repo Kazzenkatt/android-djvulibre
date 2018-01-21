@@ -147,6 +147,6 @@ dependencies {
     androidTestCompile('com.android.support.test.espresso:espresso-core:2.2.2', {
         exclude group: 'com.android.support', module: 'support-annotations'
     })
-    compile 'com.github.axet:libdjvu:3.5.27-1'
+    compile 'com.github.axet:libdjvu:3.5.27-2'
     testCompile 'junit:junit:4.12'
 }
