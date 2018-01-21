@@ -78,7 +78,7 @@ add_library( # Sets the name of the library.
 
 include_directories(src/main/cpp src/main/cpp)
 
-add_definitions(-DHAVE_CONFIG_H -DHAVE_STDINT_H -DDIR_DATADIR="./" -DHAVE_WCHAR_T -DHAVE_DIRENT_H -DHAVE_MBSTATE_T -DHAVE_WCRTOMB -DHAVE_STDINCLUDES -DHAVE_MEMCPY -DHAVE_STRCHR -DHAVE_EXCEPTIONS -DHAVE_PTHREAD -DUNIX -DHAVE_STRERROR -fexceptions)
+add_definitions(-DHAVE_CONFIG_H)
 
 # Searches for a specified prebuilt library and stores the path as a
 # variable. Because system libraries are included in the search path by

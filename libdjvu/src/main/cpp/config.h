@@ -5,6 +5,8 @@
 #define CONFIG_H
 /* config.h: begin */
 
+#define DIR_DATADIR "./"
+
 /* version string */
 #undef DJVULIBRE_VERSION
 
@@ -13,13 +15,13 @@
 
 /* Define to 1 if you have the <dirent.h> header file, and it defines `DIR'.
    */
-// #undef HAVE_DIRENT_H
+#define HAVE_DIRENT_H 1 // #undef HAVE_DIRENT_H
 
 /* Define to 1 if you have the <dlfcn.h> header file. */
 #undef HAVE_DLFCN_H
 
 /* define if the compiler supports exceptions */
-// #undef HAVE_EXCEPTIONS
+#define HAVE_EXCEPTIONS 1 // #undef HAVE_EXCEPTIONS
 
 /* Define to 1 if you have the `fork' function. */
 #undef HAVE_FORK
@@ -70,7 +72,7 @@
 #undef HAVE_LONG_LONG_INT
 
 /* Define to 1 if the system has the type `mbstate_t'. */
-// #undef HAVE_MBSTATE_T
+#define HAVE_MBSTATE_T 1 // #undef HAVE_MBSTATE_T
 
 /* define if the compiler supports member templates */
 #undef HAVE_MEMBER_TEMPLATES
@@ -97,7 +99,7 @@
 #undef HAVE_NL_LANGINFO
 
 /* Define if pthreads are available */
-// #undef HAVE_PTHREAD
+#define HAVE_PTHREAD 1 // #undef HAVE_PTHREAD
 #define pthread_cancel(x)
 
 /* Define to 1 if you have the `putc_unlocked' function. */
@@ -116,16 +118,16 @@
 #undef HAVE_SIGACTION
 
 /* define if the compiler comes with standard includes */
-// #undef HAVE_STDINCLUDES
+#define HAVE_STDINCLUDES 1 // #undef HAVE_STDINCLUDES
 
 /* Define to 1 if you have the <stdint.h> header file. */
-// #undef HAVE_STDINT_H
+#define HAVE_STDINT_H 1 // #undef HAVE_STDINT_H
 
 /* Define to 1 if you have the <stdlib.h> header file. */
 #undef HAVE_STDLIB_H
 
 /* Define to 1 if you have the `strerror' function. */
-// #undef HAVE_STRERROR
+#define HAVE_STRERROR 1 // #undef HAVE_STRERROR
 
 /* Define to 1 if you have the `strftime' function. */
 #undef HAVE_STRFTIME
@@ -187,10 +189,10 @@
 #undef HAVE_WCHAR_H
 
 /* Define to 1 if the system has the type `wchar_t'. */
-// #undef HAVE_WCHAR_T
+#define HAVE_WCHAR_T 1 // #undef HAVE_WCHAR_T
 
 /* Define to 1 if you have the `wcrtomb' function. */
-// #undef HAVE_WCRTOMB
+#define HAVE_WCRTOMB 1 // #undef HAVE_WCRTOMB
 
 /* Define to 1 if you have the <wctype.h> header file. */
 #undef HAVE_WCTYPE_H
