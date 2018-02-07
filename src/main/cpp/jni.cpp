@@ -293,6 +293,8 @@ Java_com_github_axet_djvulibre_DjvuLibre_getBookmarks(JNIEnv *env, jobject thiz)
         env->ThrowNew(class_rex, "Unable to create page");
         return NULL;
     }
+    if (!nav)
+        return 0;
     int count = nav->getBookMarkCount();
     jobjectArray ar = (jobjectArray) env->NewObjectArray(count, pageClass, 0);
     int *childs = new int[count];
