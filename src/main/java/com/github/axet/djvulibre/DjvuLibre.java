@@ -32,6 +32,18 @@ public class DjvuLibre {
         }
     }
 
+    public static class Bookmark {
+        public int level;
+        public String title;
+        public int page;
+
+        public Bookmark(int l, String t, int p) {
+            level = l;
+            title = t;
+            page = p;
+        }
+    }
+
     public DjvuLibre(FileDescriptor fd) {
         this.fd = fd;
         this.is = new FileInputStream(fd);
@@ -52,6 +64,8 @@ public class DjvuLibre {
     public native void renderPage(Bitmap bm, int index, int sx, int sy, int sw, int sh, int dx, int dy, int dw, int dh);
 
     public native void close();
+
+    public native Bookmark[] getBookmarks();
 
     private byte[] read(int len) {
         ByteBuffer bb = ByteBuffer.allocate(len);

@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 
+#include <android/log.h>
 #include <DjVuFile.h>
 #include <DjVuImage.h>
 #include <DjVmDir.h>
@@ -9,6 +10,7 @@
 #include <ByteStream.h>
 #include <DjVuDocument.h>
 #include <ddjvuapi.h>
+#include <DjVmNav.h>
 #include <GBitmap.h>
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
@@ -215,20 +217,21 @@ Java_com_github_axet_djvulibre_DjvuLibre_renderPage(JNIEnv *env, jobject thiz, j
 
     AndroidBitmapInfo info;
     int ret;
-    if((ret = AndroidBitmap_getInfo(env, bm, &info)) < 0) {
+    if ((ret = AndroidBitmap_getInfo(env, bm, &info)) < 0) {
         jclass class_rex = env->FindClass("java/lang/RuntimeException");
         env->ThrowNew(class_rex, strerror(ret * -1));
         return;
     }
 
-    if(info.format != ANDROID_BITMAP_FORMAT_RGBA_8888 && info.format != ANDROID_BITMAP_FORMAT_RGB_565){
+    if (info.format != ANDROID_BITMAP_FORMAT_RGBA_8888 &&
+        info.format != ANDROID_BITMAP_FORMAT_RGB_565) {
         jclass class_rex = env->FindClass("java/lang/RuntimeException");
         env->ThrowNew(class_rex, "not supported format");
         return;
     }
 
     int *buf;
-    if( (ret = AndroidBitmap_lockPixels(env, bm, (void**)&buf)) != 0 ){
+    if ((ret = AndroidBitmap_lockPixels(env, bm, (void **) &buf)) != 0) {
         jclass class_rex = env->FindClass("java/lang/RuntimeException");
         env->ThrowNew(class_rex, strerror(ret * -1));
         return;
@@ -270,6 +273,58 @@ Java_com_github_axet_djvulibre_DjvuLibre_close(JNIEnv *env, jobject thiz) {
     delete djvu;
     env->SetLongField(thiz, fid, 0);
     return;
+}
+
+JNIEXPORT jobject JNICALL
+Java_com_github_axet_djvulibre_DjvuLibre_getBookmarks(JNIEnv *env, jobject thiz) {
+    jclass cls = env->GetObjectClass(thiz);
+    jfieldID fid = env->GetFieldID(cls, "handle", "J");
+    djvu_t djvu = (djvu_t) env->GetLongField(thiz, fid);
+    GP<DjVmNav> nav = djvu->doc->get_djvm_nav();
+    jclass pageClass = env->FindClass("com/github/axet/djvulibre/DjvuLibre$Bookmark");
+    if (pageClass == NULL) {
+        jclass class_rex = env->FindClass("java/lang/RuntimeException");
+        env->ThrowNew(class_rex, "Unable to find page class");
+        return NULL;
+    }
+    jmethodID c = env->GetMethodID(pageClass, "<init>", "(ILjava/lang/String;I)V");
+    if (c == NULL) {
+        jclass class_rex = env->FindClass("java/lang/RuntimeException");
+        env->ThrowNew(class_rex, "Unable to create page");
+        return NULL;
+    }
+    int count = nav->getBookMarkCount();
+    jobjectArray ar = (jobjectArray) env->NewObjectArray(count, pageClass, 0);
+    int *childs = new int[count];
+    childs[0] = count;
+    int level = 0;
+    for (int i = 0; i < count; i++) {
+        GP<DjVmNav::DjVuBookMark> entry;
+        nav->getBookMark(entry, i);
+        GURL url;
+        for (const char *ptr = entry->url; *ptr; ptr++) {
+            if (*ptr == '#') {
+                ptr++;
+                url = GURL::UTF8(ptr, djvu->doc->get_init_url());
+                break;
+            }
+        }
+        if (!url.is_valid())
+            url = GURL::UTF8(entry->url, djvu->doc->get_init_url());
+        int page = djvu->doc->url_to_page(url);
+        jobject title = env->NewStringUTF((const char *) (entry->displayname));
+        jobject bm = env->NewObject(pageClass, c, level, title, page);
+        env->SetObjectArrayElement(ar, i, bm);
+        childs[level]--;
+        if (childs[level] <= 0)
+            level--;
+        if (entry->count > 0) {
+            level++;
+            childs[level] = entry->count;
+        }
+    }
+    delete[] childs;
+    return ar;
 }
 
 }
