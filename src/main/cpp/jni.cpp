@@ -185,13 +185,13 @@ Java_com_github_axet_djvulibre_DjvuLibre_getPageInfo(JNIEnv *env, jobject thiz, 
         env->ThrowNew(class_rex, "Unable to find page class");
         return NULL;
     }
-    jmethodID c = env->GetMethodID(pageClass, "<init>", "(II)V");
+    jmethodID c = env->GetMethodID(pageClass, "<init>", "(III)V");
     if (c == NULL) {
         jclass class_rex = env->FindClass("java/lang/RuntimeException");
         env->ThrowNew(class_rex, "Unable to create page");
         return NULL;
     }
-    return env->NewObject(pageClass, c, image->get_width(), image->get_height());
+    return env->NewObject(pageClass, c, image->get_width(), image->get_height(), image->get_dpi());
 }
 
 JNIEXPORT void JNICALL
