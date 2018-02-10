@@ -25,10 +25,12 @@ public class DjvuLibre {
     public static class Page {
         public int width;
         public int height;
+        public int dpi;
 
-        public Page(int w, int h) {
+        public Page(int w, int h, int dpi) {
             this.width = w;
             this.height = h;
+            this.dpi = dpi;
         }
     }
 
