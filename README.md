@@ -2,6 +2,8 @@
 
 Library to view djvu documents as Bitmap's.
 
+  * Djvulibre (https://djvu.sourceforge.net)
+
 # Natives
 
 Only recent (19+) phones has no issue loading natives. Old phones (16+) unable to locate library dependencies. Very old phones (15+) unable choice proper native library ABI version and crash with error UnsatifiedLinkExcetpion.
