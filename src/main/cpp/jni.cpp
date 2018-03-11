@@ -29,14 +29,12 @@ public:
         jclass cls = env->GetObjectClass(thiz);
         this->methodRead = env->GetMethodID(cls, "read", "(I)[B");
         if (this->methodRead == NULL) {
-            jclass class_rex = env->FindClass("java/lang/RuntimeException");
-            env->ThrowNew(class_rex, "Unable to find read");
+            env->ThrowNew(env->FindClass("java/lang/RuntimeException"), "Unable to find read");
             return;
         }
         this->methodTell = env->GetMethodID(cls, "tell", "()J");
         if (this->methodTell == NULL) {
-            jclass class_rex = env->FindClass("java/lang/RuntimeException");
-            env->ThrowNew(class_rex, "Unable to find tell");
+            env->ThrowNew(env->FindClass("java/lang/RuntimeException"), "Unable to find tell");
             return;
         }
     }
@@ -63,8 +61,11 @@ typedef struct {
     GP<DjVuDocument> doc;
 } djvu, *djvu_t;
 
-static void
-fmt_convert_row(unsigned char *p, unsigned char g[256][4], int w, jint *buf) {
+static uint16_t rgb_to_565(unsigned char red, unsigned char green, unsigned char blue) {
+    return ((red >> 3) << 11) | ((green >> 2) << 5) | (blue >> 3);
+}
+
+static void fmt_convert_row(unsigned char *p, unsigned char g[256][4], int w, jint *buf) {
     while (--w >= 0) {
         int a = 255;
         buf[0] = (a << 24) | (g[*p][2] << 16) | (g[*p][1] << 8) | (g[*p][0]);
@@ -73,12 +74,10 @@ fmt_convert_row(unsigned char *p, unsigned char g[256][4], int w, jint *buf) {
     }
 }
 
-static void
-fmt_convert(GBitmap *bm, jint *buffer, int rowsize) {
+static void fmt_convert(GBitmap *bm, unsigned char *buffer, int rowsize) {
     int w = bm->columns();
     int h = bm->rows();
     int m = bm->get_grays();
-    // Gray levels
     int i;
     unsigned char g[256][4];
     const GPixel &wh = GPixel::WHITE;
@@ -92,7 +91,65 @@ fmt_convert(GBitmap *bm, jint *buffer, int rowsize) {
         g[i][0] = g[i][1] = g[i][2] = g[i][3] = 0;
 
     for (int r = h - 1; r >= 0; r--, buffer += rowsize)
-        fmt_convert_row((*bm)[r], g, w, buffer);
+        fmt_convert_row((*bm)[r], g, w, (jint *) buffer);
+}
+
+static void fmt_convert_row_565(unsigned char *p, unsigned char g[256][4], int w, uint16_t *buf) {
+    while (--w >= 0) {
+        int a = 255;
+        buf[0] = rgb_to_565(g[*p][2], g[*p][1], g[*p][0]);
+        buf += 1;
+        p += 1;
+    }
+}
+
+static void fmt_convert_565(GBitmap *bm, unsigned char *buffer, int rowsize) {
+    int w = bm->columns();
+    int h = bm->rows();
+    int m = bm->get_grays();
+    int i;
+    unsigned char g[256][4];
+    const GPixel &wh = GPixel::WHITE;
+    for (i = 0; i < m; i++) {
+        g[i][0] = wh.b - (i * wh.b + (m - 1) / 2) / (m - 1);
+        g[i][1] = wh.g - (i * wh.g + (m - 1) / 2) / (m - 1);
+        g[i][2] = wh.r - (i * wh.r + (m - 1) / 2) / (m - 1);
+        g[i][3] = (5 * g[i][2] + 9 * g[i][1] + 2 * g[i][0]) >> 4;
+    }
+    for (i = m; i < 256; i++)
+        g[i][0] = g[i][1] = g[i][2] = g[i][3] = 0;
+
+    for (int r = h - 1; r >= 0; r--, buffer += rowsize)
+        fmt_convert_row_565((*bm)[r], g, w, (uint16_t *) buffer);
+}
+
+static void bmp_convert(GP<GPixmap> pm, unsigned char *buf, int rowsize) {
+    int w = pm->columns();
+    int h = pm->rows();
+    for (int y = 0; y < h; y++) {
+        GPixel *row = (*pm)[y];
+        for (int x = 0; x < w; x++) {
+            GPixel p = row[x];
+            int a = 255;
+            int yy = h - y - 1;
+            jint *drow = ((jint *) (buf + yy * rowsize)) + x;
+            *drow = (a << 24) | (p.r << 16) | (p.g << 8) | (p.b);
+        }
+    }
+}
+
+static void bmp_convert_565(GP<GPixmap> pm, unsigned char *buf, int rowsize) {
+    int w = pm->columns();
+    int h = pm->rows();
+    for (int y = 0; y < h; y++) {
+        GPixel *row = (*pm)[y];
+        for (int x = 0; x < w; x++) {
+            GPixel p = row[x];
+            int yy = h - y - 1;
+            uint16_t *drow = ((uint16_t *) (buf + yy * rowsize)) + x;
+            *drow = rgb_to_565(p.r, p.g, p.b);
+        }
+    }
 }
 
 extern "C" {
@@ -110,8 +167,7 @@ Java_com_github_axet_djvulibre_DjvuLibre_create(JNIEnv *env, jobject thiz) {
         return;
     djvu->doc = DjVuDocument::create(b);
     if (!djvu->doc) {
-        jclass class_rex = env->FindClass("java/lang/RuntimeException");
-        env->ThrowNew(class_rex, "doc null");
+        env->ThrowNew(env->FindClass("java/lang/RuntimeException"), "doc null");
         return;
     }
     djvu->doc->wait_get_pages_num(); // wait until doc loaded
@@ -175,20 +231,17 @@ Java_com_github_axet_djvulibre_DjvuLibre_getPageInfo(JNIEnv *env, jobject thiz, 
     djvu_t djvu = (djvu_t) env->GetLongField(thiz, fid);
     GP<DjVuImage> image = djvu->doc->get_page(pageIndex);
     if (!image) {
-        jclass class_rex = env->FindClass("java/lang/RuntimeException");
-        env->ThrowNew(class_rex, "image null");
+        env->ThrowNew(env->FindClass("java/lang/RuntimeException"), "image null");
         return NULL;
     }
     jclass pageClass = env->FindClass("com/github/axet/djvulibre/DjvuLibre$Page");
     if (pageClass == NULL) {
-        jclass class_rex = env->FindClass("java/lang/RuntimeException");
-        env->ThrowNew(class_rex, "Unable to find page class");
+        env->ThrowNew(env->FindClass("java/lang/RuntimeException"), "Unable to find page class");
         return NULL;
     }
     jmethodID c = env->GetMethodID(pageClass, "<init>", "(III)V");
     if (c == NULL) {
-        jclass class_rex = env->FindClass("java/lang/RuntimeException");
-        env->ThrowNew(class_rex, "Unable to create page");
+        env->ThrowNew(env->FindClass("java/lang/RuntimeException"), "Unable to create page");
         return NULL;
     }
     return env->NewObject(pageClass, c, image->get_width(), image->get_height(), image->get_dpi());
@@ -204,36 +257,31 @@ Java_com_github_axet_djvulibre_DjvuLibre_renderPage(JNIEnv *env, jobject thiz, j
 
     GP<DjVuImage> image = djvu->doc->get_page(pageIndex);
     if (!image) {
-        jclass class_rex = env->FindClass("java/lang/RuntimeException");
-        env->ThrowNew(class_rex, "Unable to create image");
+        env->ThrowNew(env->FindClass("java/lang/RuntimeException"), "Unable to create image");
         return;
     }
     image->wait_for_complete_decode();
     if (!image->get_info()) {
-        jclass class_rex = env->FindClass("java/lang/RuntimeException");
-        env->ThrowNew(class_rex, "Unable to get image info");
+        env->ThrowNew(env->FindClass("java/lang/RuntimeException"), "Unable to get image info");
         return;
     }
 
     AndroidBitmapInfo info;
     int ret;
     if ((ret = AndroidBitmap_getInfo(env, bm, &info)) < 0) {
-        jclass class_rex = env->FindClass("java/lang/RuntimeException");
-        env->ThrowNew(class_rex, strerror(ret * -1));
+        env->ThrowNew(env->FindClass("java/lang/RuntimeException"), strerror(ret * -1));
         return;
     }
 
     if (info.format != ANDROID_BITMAP_FORMAT_RGBA_8888 &&
         info.format != ANDROID_BITMAP_FORMAT_RGB_565) {
-        jclass class_rex = env->FindClass("java/lang/RuntimeException");
-        env->ThrowNew(class_rex, "not supported format");
+        env->ThrowNew(env->FindClass("java/lang/RuntimeException"), "not supported format");
         return;
     }
 
-    int *buf;
+    unsigned char *buf;
     if ((ret = AndroidBitmap_lockPixels(env, bm, (void **) &buf)) != 0) {
-        jclass class_rex = env->FindClass("java/lang/RuntimeException");
-        env->ThrowNew(class_rex, strerror(ret * -1));
+        env->ThrowNew(env->FindClass("java/lang/RuntimeException"), strerror(ret * -1));
         return;
     }
 
@@ -242,24 +290,25 @@ Java_com_github_axet_djvulibre_DjvuLibre_renderPage(JNIEnv *env, jobject thiz, j
 
     GP<GPixmap> pm = image->get_pixmap(dst, all);
     if (pm) {
-        int w = pm->columns();
-        int h = pm->rows();
-
-        for (int y = 0; y < h; y++) {
-            GPixel *row = (*pm)[y];
-            for (int x = 0; x < w; x++) {
-                GPixel p = row[x];
-                int a = 255;
-                int yy = h - y - 1;
-                buf[yy * w + x] = (a << 24) | (p.r << 16) | (p.g << 8) | (p.b);
-            }
+        switch (info.format) {
+            case ANDROID_BITMAP_FORMAT_RGBA_8888:
+                bmp_convert(pm, buf, info.stride);
+                break;
+            case ANDROID_BITMAP_FORMAT_RGB_565:
+                bmp_convert_565(pm, buf, info.stride);
+                break;
         }
     } else {
         GP<GBitmap> bm = image->get_bitmap(dst, all);
         if (bm) {
-            int w = bm->columns();
-            int h = bm->rows();
-            fmt_convert(bm, buf, w);
+            switch (info.format) {
+                case ANDROID_BITMAP_FORMAT_RGBA_8888:
+                    fmt_convert(bm, buf, info.stride);
+                    break;
+                case ANDROID_BITMAP_FORMAT_RGB_565:
+                    fmt_convert_565(bm, buf, info.stride);
+                    break;
+            }
         }
     }
     AndroidBitmap_unlockPixels(env, bm);
@@ -283,14 +332,12 @@ Java_com_github_axet_djvulibre_DjvuLibre_getBookmarks(JNIEnv *env, jobject thiz)
     GP<DjVmNav> nav = djvu->doc->get_djvm_nav();
     jclass pageClass = env->FindClass("com/github/axet/djvulibre/DjvuLibre$Bookmark");
     if (pageClass == NULL) {
-        jclass class_rex = env->FindClass("java/lang/RuntimeException");
-        env->ThrowNew(class_rex, "Unable to find page class");
+        env->ThrowNew(env->FindClass("java/lang/RuntimeException"), "Unable to find page class");
         return NULL;
     }
     jmethodID c = env->GetMethodID(pageClass, "<init>", "(ILjava/lang/String;I)V");
     if (c == NULL) {
-        jclass class_rex = env->FindClass("java/lang/RuntimeException");
-        env->ThrowNew(class_rex, "Unable to create page");
+        env->ThrowNew(env->FindClass("java/lang/RuntimeException"), "Unable to create page");
         return NULL;
     }
     if (!nav)
@@ -314,7 +361,9 @@ Java_com_github_axet_djvulibre_DjvuLibre_getBookmarks(JNIEnv *env, jobject thiz)
         if (!url.is_valid())
             url = GURL::UTF8(entry->url, djvu->doc->get_init_url());
         int page = djvu->doc->url_to_page(url);
-        jobject title = env->NewStringUTF((const char *) (entry->displayname));
+        jobject title = 0;
+        if (entry->displayname.is_valid())
+            title = env->NewStringUTF((const char *) (entry->displayname));
         jobject bm = env->NewObject(pageClass, c, level, title, page);
         env->SetObjectArrayElement(ar, i, bm);
         childs[level]--;
