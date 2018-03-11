@@ -65,10 +65,13 @@ static uint16_t rgb_to_565(unsigned char red, unsigned char green, unsigned char
     return ((red >> 3) << 11) | ((green >> 2) << 5) | (blue >> 3);
 }
 
+static uint32_t rgb_to_32(unsigned char r, unsigned char g, unsigned char b, unsigned char a) {
+    return (a << 24) | (b << 16) | (g << 8) | (r);
+}
+
 static void fmt_convert_row(unsigned char *p, unsigned char g[256][4], int w, jint *buf) {
     while (--w >= 0) {
-        int a = 255;
-        buf[0] = (a << 24) | (g[*p][2] << 16) | (g[*p][1] << 8) | (g[*p][0]);
+        buf[0] = rgb_to_32(g[*p][2], g[*p][1], g[*p][0], 255);
         buf += 1;
         p += 1;
     }
@@ -130,10 +133,9 @@ static void bmp_convert(GP<GPixmap> pm, unsigned char *buf, int rowsize) {
         GPixel *row = (*pm)[y];
         for (int x = 0; x < w; x++) {
             GPixel p = row[x];
-            int a = 255;
             int yy = h - y - 1;
             jint *drow = ((jint *) (buf + yy * rowsize)) + x;
-            *drow = (a << 24) | (p.r << 16) | (p.g << 8) | (p.b);
+            *drow = rgb_to_32(p.r, p.g, p.b, 255);
         }
     }
 }
