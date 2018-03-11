@@ -91,13 +91,13 @@ static void fmt_convert(GBitmap *bm, unsigned char *buffer, int rowsize) {
         g[i][0] = g[i][1] = g[i][2] = g[i][3] = 0;
 
     for (int r = h - 1; r >= 0; r--, buffer += rowsize)
-        fmt_convert_row((*bm)[r], g, w, (jint*)buffer);
+        fmt_convert_row((*bm)[r], g, w, (jint *) buffer);
 }
 
 static void fmt_convert_row_565(unsigned char *p, unsigned char g[256][4], int w, uint16_t *buf) {
     while (--w >= 0) {
         int a = 255;
-        buf[0] = rgb_to_565((g[*p][0]), (g[*p][1] << 8), (g[*p][2] << 16));
+        buf[0] = rgb_to_565(g[*p][2], g[*p][1], g[*p][0]);
         buf += 1;
         p += 1;
     }
@@ -120,7 +120,7 @@ static void fmt_convert_565(GBitmap *bm, unsigned char *buffer, int rowsize) {
         g[i][0] = g[i][1] = g[i][2] = g[i][3] = 0;
 
     for (int r = h - 1; r >= 0; r--, buffer += rowsize)
-        fmt_convert_row_565((*bm)[r], g, w, (uint16_t*)buffer);
+        fmt_convert_row_565((*bm)[r], g, w, (uint16_t *) buffer);
 }
 
 static void bmp_convert(GP<GPixmap> pm, unsigned char *buf, int rowsize) {
@@ -132,7 +132,7 @@ static void bmp_convert(GP<GPixmap> pm, unsigned char *buf, int rowsize) {
             GPixel p = row[x];
             int a = 255;
             int yy = h - y - 1;
-            jint *drow = ((jint*)(buf + yy * rowsize)) + x;
+            jint *drow = ((jint *) (buf + yy * rowsize)) + x;
             *drow = (a << 24) | (p.r << 16) | (p.g << 8) | (p.b);
         }
     }
@@ -146,7 +146,7 @@ static void bmp_convert_565(GP<GPixmap> pm, unsigned char *buf, int rowsize) {
         for (int x = 0; x < w; x++) {
             GPixel p = row[x];
             int yy = h - y - 1;
-            uint16_t *drow = ((uint16_t*)(buf + yy * rowsize)) + x;
+            uint16_t *drow = ((uint16_t *) (buf + yy * rowsize)) + x;
             *drow = rgb_to_565(p.r, p.g, p.b);
         }
     }
@@ -361,7 +361,9 @@ Java_com_github_axet_djvulibre_DjvuLibre_getBookmarks(JNIEnv *env, jobject thiz)
         if (!url.is_valid())
             url = GURL::UTF8(entry->url, djvu->doc->get_init_url());
         int page = djvu->doc->url_to_page(url);
-        jobject title = env->NewStringUTF((const char *) (entry->displayname));
+        jobject title = 0;
+        if (entry->displayname.is_valid())
+            title = env->NewStringUTF((const char *) (entry->displayname));
         jobject bm = env->NewObject(pageClass, c, level, title, page);
         env->SetObjectArrayElement(ar, i, bm);
         childs[level]--;
