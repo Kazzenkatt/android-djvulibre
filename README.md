@@ -21,7 +21,7 @@ Only recent (19+) phones has no issue loading natives. Old phones (16+) unable t
 
 ```gradle
 dependencies {
-    compile 'com.github.axet:djvulibre:0.0.6'
+    compile 'com.github.axet:djvulibre:0.0.8'
 }
 ```
 
