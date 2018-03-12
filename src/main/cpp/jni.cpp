@@ -61,8 +61,11 @@ typedef struct {
     GP<DjVuDocument> doc;
 } djvu, *djvu_t;
 
-static uint16_t rgb_to_565(unsigned char red, unsigned char green, unsigned char blue) {
-    return ((red >> 3) << 11) | ((green >> 2) << 5) | (blue >> 3);
+uint16_t rgb_to_565(unsigned char R8, unsigned char G8, unsigned char B8) {
+    unsigned char R5 = ( R8 * 249 + 1014 ) >> 11;
+    unsigned char G6 = ( G8 * 253 +  505 ) >> 10;
+    unsigned char B5 = ( B8 * 249 + 1014 ) >> 11;
+    return (R5 << 11) | (G6 << 5) | (B5);
 }
 
 static uint32_t rgb_to_32(unsigned char r, unsigned char g, unsigned char b, unsigned char a) {
@@ -99,7 +102,6 @@ static void fmt_convert(GBitmap *bm, unsigned char *buffer, int rowsize) {
 
 static void fmt_convert_row_565(unsigned char *p, unsigned char g[256][4], int w, uint16_t *buf) {
     while (--w >= 0) {
-        int a = 255;
         buf[0] = rgb_to_565(g[*p][2], g[*p][1], g[*p][0]);
         buf += 1;
         p += 1;
