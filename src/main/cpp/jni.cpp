@@ -363,9 +363,7 @@ Java_com_github_axet_djvulibre_DjvuLibre_getBookmarks(JNIEnv *env, jobject thiz)
                   url = GURL::UTF8(ptr, djvu->doc->get_init_url()); // #file.djvu or #345
                   page = djvu->doc->url_to_page(url);
                   if (page == -1) {
-                      page = atoi(ptr);
-                      if (page > 0)
-                          page = page - 1;
+                      page = atoi(ptr) - 1;
                   }
                   break;
               }
