@@ -354,22 +354,29 @@ Java_com_github_axet_djvulibre_DjvuLibre_getBookmarks(JNIEnv *env, jobject thiz)
     for (int i = 0; i < count; i++) {
         GP<DjVmNav::DjVuBookMark> entry;
         nav->getBookMark(entry, i);
-        GURL url;
-        for (const char *ptr = entry->url; *ptr; ptr++) {
-            if (*ptr == '#') {
-                ptr++;
-                url = GURL::UTF8(ptr, djvu->doc->get_init_url());
-                break;
-            }
-        }
-        if (!url.is_valid())
-            url = GURL::UTF8(entry->url, djvu->doc->get_init_url());
+        GURL url = GURL::UTF8(entry->url, djvu->doc->get_init_url()); // djvufileurl://0x7ca03d6000/document.djvu/p0268.djvu
         int page = djvu->doc->url_to_page(url);
+        if (page == -1) {
+          for (const char *ptr = entry->url; *ptr; ptr++) {
+              if (*ptr == '#') {
+                  ptr++;
+                  url = GURL::UTF8(ptr, djvu->doc->get_init_url()); // #file.djvu or #345
+                  page = djvu->doc->url_to_page(url);
+                  if (page == -1)
+                    page = atoi(ptr);
+                  if (page > 0)
+                    page = page - 1;
+                  break;
+              }
+          }
+        }
         jobject title = 0;
         if (entry->displayname.is_valid())
             title = env->NewStringUTF((const char *) (entry->displayname));
         jobject bm = env->NewObject(pageClass, c, level, title, page);
         env->SetObjectArrayElement(ar, i, bm);
+        env->DeleteLocalRef(title);
+        env->DeleteLocalRef(bm);
         childs[level]--;
         if (childs[level] <= 0)
             level--;
