@@ -254,7 +254,7 @@ Java_com_github_axet_djvulibre_DjvuLibre_getPageInfo(JNIEnv *env, jobject thiz, 
 JNIEXPORT void JNICALL
 Java_com_github_axet_djvulibre_DjvuLibre_renderPage(JNIEnv *env, jobject thiz, jobject bm,
                                                     jint pageIndex, jint sx, jint sy, jint sw,
-                                                    jint sh, int dx, int dy, int dw, int dh) {
+                                                    jint sh, jint dx, jint dy, jint dw, jint dh) {
     jclass cls = env->GetObjectClass(thiz);
     jfieldID fid = env->GetFieldID(cls, "handle", "J");
     djvu_t djvu = (djvu_t) env->GetLongField(thiz, fid);
@@ -328,7 +328,7 @@ Java_com_github_axet_djvulibre_DjvuLibre_close(JNIEnv *env, jobject thiz) {
     return;
 }
 
-JNIEXPORT jobject JNICALL
+JNIEXPORT jobjectArray JNICALL
 Java_com_github_axet_djvulibre_DjvuLibre_getBookmarks(JNIEnv *env, jobject thiz) {
     jclass cls = env->GetObjectClass(thiz);
     jfieldID fid = env->GetFieldID(cls, "handle", "J");
