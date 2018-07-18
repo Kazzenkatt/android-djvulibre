@@ -16,6 +16,9 @@ public class DjvuLibre {
         }
     }
 
+    public static final String META_AUTHOR = "Author";
+    public static final String META_TITLE = "Title";
+
     private long handle;
 
     FileDescriptor fd;
@@ -55,9 +58,7 @@ public class DjvuLibre {
 
     public native void create();
 
-    public native String getTitle();
-
-    public native String getAuthor();
+    public native String getMeta(String key);
 
     public native int getPagesCount();
 

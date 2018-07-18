@@ -62,9 +62,9 @@ typedef struct {
 } djvu, *djvu_t;
 
 uint16_t rgb_to_565(unsigned char R8, unsigned char G8, unsigned char B8) {
-    unsigned char R5 = ( R8 * 249 + 1014 ) >> 11;
-    unsigned char G6 = ( G8 * 253 +  505 ) >> 10;
-    unsigned char B5 = ( B8 * 249 + 1014 ) >> 11;
+    unsigned char R5 = (R8 * 249 + 1014) >> 11;
+    unsigned char G6 = (G8 * 253 + 505) >> 10;
+    unsigned char B5 = (B8 * 249 + 1014) >> 11;
     return (R5 << 11) | (G6 << 5) | (B5);
 }
 
@@ -186,28 +186,7 @@ Java_com_github_axet_djvulibre_DjvuLibre_getPagesCount(JNIEnv *env, jobject thiz
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_github_axet_djvulibre_DjvuLibre_getTitle(JNIEnv *env, jobject thiz) {
-    jclass cls = env->GetObjectClass(thiz);
-    jfieldID fid = env->GetFieldID(cls, "handle", "J");
-    djvu_t djvu = (djvu_t) env->GetLongField(thiz, fid);
-    GP<DjVmDir::File> file = djvu->doc->get_djvm_dir()->get_shared_anno_file();
-    if (!file)
-        return NULL;
-    const GUTF8String id = file->get_load_name();
-    GP<DjVuFile> df = djvu->doc->get_djvu_file(id);
-    if (!df)
-        return NULL;
-    GP<ByteStream> bs = df->get_anno();
-    if (!bs)
-        return NULL;
-    GP<DjVuAnno> anno = DjVuAnno::create();
-    anno->decode(bs);
-    const GUTF8String str = anno->ant->metadata["Title"];
-    return env->NewStringUTF((const char *) str);
-}
-
-JNIEXPORT jstring JNICALL
-Java_com_github_axet_djvulibre_DjvuLibre_getAuthor(JNIEnv *env, jobject thiz) {
+Java_com_github_axet_djvulibre_DjvuLibre_getMeta(JNIEnv *env, jobject thiz, jstring meta) {
     jclass cls = env->GetObjectClass(thiz);
     jfieldID fid = env->GetFieldID(cls, "handle", "J");
     djvu_t djvu = (djvu_t) env->GetLongField(thiz, fid);
@@ -224,7 +203,9 @@ Java_com_github_axet_djvulibre_DjvuLibre_getAuthor(JNIEnv *env, jobject thiz) {
         return NULL;
     GP<DjVuAnno> anno = DjVuAnno::create();
     anno->decode(bs);
-    const GUTF8String str = anno->ant->metadata["Author"];
+    const char *m = env->GetStringUTFChars(meta, 0);
+    const GUTF8String str = anno->ant->metadata[m];
+    env->ReleaseStringUTFChars(meta, m);
     return env->NewStringUTF((const char *) str);
 }
 
@@ -323,9 +304,10 @@ Java_com_github_axet_djvulibre_DjvuLibre_close(JNIEnv *env, jobject thiz) {
     jclass cls = env->GetObjectClass(thiz);
     jfieldID fid = env->GetFieldID(cls, "handle", "J");
     djvu_t djvu = (djvu_t) env->GetLongField(thiz, fid);
-    delete djvu;
-    env->SetLongField(thiz, fid, 0);
-    return;
+    if (djvu != 0) {
+        delete djvu;
+        env->SetLongField(thiz, fid, 0);
+    }
 }
 
 JNIEXPORT jobjectArray JNICALL
@@ -354,20 +336,21 @@ Java_com_github_axet_djvulibre_DjvuLibre_getBookmarks(JNIEnv *env, jobject thiz)
     for (int i = 0; i < count; i++) {
         GP<DjVmNav::DjVuBookMark> entry;
         nav->getBookMark(entry, i);
-        GURL url = GURL::UTF8(entry->url, djvu->doc->get_init_url()); // djvufileurl://0x7ca03d6000/document.djvu/p0268.djvu
+        GURL url = GURL::UTF8(entry->url,
+                              djvu->doc->get_init_url()); // djvufileurl://0x7ca03d6000/document.djvu/p0268.djvu
         int page = djvu->doc->url_to_page(url);
         if (page == -1) {
-          for (const char *ptr = entry->url; *ptr; ptr++) {
-              if (*ptr == '#') {
-                  ptr++;
-                  url = GURL::UTF8(ptr, djvu->doc->get_init_url()); // #file.djvu or #345
-                  page = djvu->doc->url_to_page(url);
-                  if (page == -1) {
-                      page = atoi(ptr) - 1;
-                  }
-                  break;
-              }
-          }
+            for (const char *ptr = entry->url; *ptr; ptr++) {
+                if (*ptr == '#') {
+                    ptr++;
+                    url = GURL::UTF8(ptr, djvu->doc->get_init_url()); // #file.djvu or #345
+                    page = djvu->doc->url_to_page(url);
+                    if (page == -1) {
+                        page = atoi(ptr) - 1;
+                    }
+                    break;
+                }
+            }
         }
         jobject title = 0;
         if (entry->displayname.is_valid())
