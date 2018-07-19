@@ -1,6 +1,7 @@
 package com.github.axet.djvulibre;
 
 import android.graphics.Bitmap;
+import android.graphics.Rect;
 
 import java.io.FileDescriptor;
 import java.io.FileInputStream;
@@ -18,6 +19,14 @@ public class DjvuLibre {
 
     public static final String META_AUTHOR = "Author";
     public static final String META_TITLE = "Title";
+
+    public static final int ZONE_PAGE = 1;
+    public static final int ZONE_COLUMN = 2;
+    public static final int ZONE_REGION = 3;
+    public static final int ZONE_PARAGRAPH = 4;
+    public static final int ZONE_LINE = 5;
+    public static final int ZONE_WORD = 6;
+    public static final int ZONE_CHARACTER = 7;
 
     private long handle;
 
@@ -49,6 +58,28 @@ public class DjvuLibre {
         }
     }
 
+    public static class Bounds {
+        public int start;
+        public int end;
+        public Rect rect;
+
+        public Bounds(int s, int e, Rect r) {
+            start = s;
+            end = e;
+            rect = r;
+        }
+    }
+
+    public static class Text {
+        public String text;
+        public Bounds[] bounds;
+
+        public Text(String t, Bounds[] b) {
+            text = t;
+            bounds = b;
+        }
+    }
+
     public DjvuLibre(FileDescriptor fd) {
         this.fd = fd;
         this.is = new FileInputStream(fd);
@@ -59,6 +90,8 @@ public class DjvuLibre {
     public native void create();
 
     public native String getMeta(String key);
+
+    public native Text getText(int page, int zone_type);
 
     public native int getPagesCount();
 

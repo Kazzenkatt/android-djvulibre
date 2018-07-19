@@ -2,16 +2,20 @@
 #include <stdlib.h>
 #include <stdio.h>
 
-#include <android/log.h>
+#include <ByteStream.h>
 #include <DjVuFile.h>
+#include <GBitmap.h>
+
 #include <DjVuImage.h>
 #include <DjVmDir.h>
 #include <DjVuNavDir.h>
-#include <ByteStream.h>
 #include <DjVuDocument.h>
-#include <ddjvuapi.h>
 #include <DjVmNav.h>
-#include <GBitmap.h>
+#include <DjVuText.h>
+
+#include <ddjvuapi.h>
+
+#include <android/log.h>
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
 #include <android/bitmap.h>
@@ -207,6 +211,55 @@ Java_com_github_axet_djvulibre_DjvuLibre_getMeta(JNIEnv *env, jobject thiz, jstr
     const GUTF8String str = anno->ant->metadata[m];
     env->ReleaseStringUTFChars(meta, m);
     return env->NewStringUTF((const char *) str);
+}
+
+JNIEXPORT jobject JNICALL
+Java_com_github_axet_djvulibre_DjvuLibre_getText(JNIEnv *env, jobject thiz, jint page, jint type) {
+    jclass cls = env->GetObjectClass(thiz);
+    jfieldID fid = env->GetFieldID(cls, "handle", "J");
+    djvu_t djvu = (djvu_t) env->GetLongField(thiz, fid);
+    GP<DjVmDir> dir = djvu->doc->get_djvm_dir();
+    int pos = dir->get_page_pos(page);
+    GPList<DjVmDir::File> pages = dir->get_files_list();
+    GP<DjVmDir::File> file = pages[pages.nth(pos)];
+    if (!file)
+        return NULL;
+    const GUTF8String &id = file->get_load_name();
+    GP<DjVuFile> df = djvu->doc->get_djvu_file(id);
+    if (!df)
+        return NULL;
+    GP<ByteStream> bs = df->get_text();
+    if (!bs)
+        return NULL;
+    GP<DjVuText> text = DjVuText::create();
+    text->decode(bs);
+
+    jclass rectClass = env->FindClass("android/graphics/Rect");
+    jmethodID rectInit = env->GetMethodID(rectClass, "<init>", "(IIII)V");
+    jclass textClass = env->FindClass("com/github/axet/djvulibre/DjvuLibre$Text");
+    jmethodID textInit = env->GetMethodID(textClass, "<init>",
+                                          "(Ljava/lang/String;[Lcom/github/axet/djvulibre/DjvuLibre$Bounds;)V");
+    jclass boundsClass = env->FindClass("com/github/axet/djvulibre/DjvuLibre$Bounds");
+    jmethodID boundsInit = env->GetMethodID(boundsClass, "<init>", "(IILandroid/graphics/Rect;)V");
+
+    jstring string = env->NewStringUTF(text->txt->textUTF8);
+    GList<DjVuTXT::Zone *> zone_list;
+    text->txt->get_zones(type, &text->txt->page_zone, zone_list);
+
+    jobjectArray bb = env->NewObjectArray(zone_list.size(), boundsClass, 0);
+
+    int e = 0;
+    for (GPosition i = zone_list.firstpos(); !!i; ++i, ++e) {
+        DjVuTXT::Zone *zone = zone_list[i];
+        jobject r = env->NewObject(rectClass, rectInit, zone->rect.xmin, zone->rect.ymin,
+                                   zone->rect.xmax, zone->rect.ymax);
+        jobject b = env->NewObject(boundsClass, boundsInit, zone->text_start,
+                                   zone->text_start + zone->text_length, r);
+        env->SetObjectArrayElement(bb, e, b);
+        env->DeleteLocalRef(r);
+        env->DeleteLocalRef(b);
+    }
+    return env->NewObject(textClass, textInit, string, bb);
 }
 
 JNIEXPORT jobject JNICALL
