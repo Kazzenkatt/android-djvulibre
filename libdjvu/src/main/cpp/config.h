@@ -11,7 +11,7 @@
 #undef DJVULIBRE_VERSION
 
 /* define if bool is a built-in type */
-#undef HAVE_BOOL
+#define HAVE_BOOL
 
 /* Define to 1 if you have the <dirent.h> header file, and it defines `DIR'.
    */
@@ -99,7 +99,7 @@
 #undef HAVE_NL_LANGINFO
 
 /* Define if pthreads are available */
-#define HAVE_PTHREAD 1 // #undef HAVE_PTHREAD
+#define HAVE_PTHREAD 1
 #define pthread_cancel(x)
 
 /* Define to 1 if you have the `putc_unlocked' function. */
@@ -118,10 +118,10 @@
 #undef HAVE_SIGACTION
 
 /* define if the compiler comes with standard includes */
-#define HAVE_STDINCLUDES 1 // #undef HAVE_STDINCLUDES
+#define HAVE_STDINCLUDES 1
 
 /* Define to 1 if you have the <stdint.h> header file. */
-#define HAVE_STDINT_H 1 // #undef HAVE_STDINT_H
+#define HAVE_STDINT_H 1
 
 /* Define to 1 if you have the <stdlib.h> header file. */
 #undef HAVE_STDLIB_H
@@ -171,7 +171,7 @@
 #undef HAVE_TIFF
 
 /* define if the compiler recognizes typename */
-#undef HAVE_TYPENAME
+#define HAVE_TYPENAME
 
 /* Define to 1 if you have the <unistd.h> header file. */
 #undef HAVE_UNISTD_H
@@ -189,10 +189,10 @@
 #undef HAVE_WCHAR_H
 
 /* Define to 1 if the system has the type `wchar_t'. */
-#define HAVE_WCHAR_T 1 // #undef HAVE_WCHAR_T
+#define HAVE_WCHAR_T 1
 
 /* Define to 1 if you have the `wcrtomb' function. */
-#define HAVE_WCRTOMB 1 // #undef HAVE_WCRTOMB
+#define HAVE_WCRTOMB 1
 
 /* Define to 1 if you have the <wctype.h> header file. */
 #undef HAVE_WCTYPE_H

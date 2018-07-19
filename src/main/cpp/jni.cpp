@@ -2,16 +2,20 @@
 #include <stdlib.h>
 #include <stdio.h>
 
-#include <android/log.h>
+#include <ByteStream.h>
 #include <DjVuFile.h>
+#include <GBitmap.h>
+
 #include <DjVuImage.h>
 #include <DjVmDir.h>
 #include <DjVuNavDir.h>
-#include <ByteStream.h>
 #include <DjVuDocument.h>
-#include <ddjvuapi.h>
 #include <DjVmNav.h>
-#include <GBitmap.h>
+#include <DjVuText.h>
+
+#include <ddjvuapi.h>
+
+#include <android/log.h>
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
 #include <android/bitmap.h>
@@ -62,9 +66,9 @@ typedef struct {
 } djvu, *djvu_t;
 
 uint16_t rgb_to_565(unsigned char R8, unsigned char G8, unsigned char B8) {
-    unsigned char R5 = ( R8 * 249 + 1014 ) >> 11;
-    unsigned char G6 = ( G8 * 253 +  505 ) >> 10;
-    unsigned char B5 = ( B8 * 249 + 1014 ) >> 11;
+    unsigned char R5 = (R8 * 249 + 1014) >> 11;
+    unsigned char G6 = (G8 * 253 + 505) >> 10;
+    unsigned char B5 = (B8 * 249 + 1014) >> 11;
     return (R5 << 11) | (G6 << 5) | (B5);
 }
 
@@ -186,28 +190,7 @@ Java_com_github_axet_djvulibre_DjvuLibre_getPagesCount(JNIEnv *env, jobject thiz
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_github_axet_djvulibre_DjvuLibre_getTitle(JNIEnv *env, jobject thiz) {
-    jclass cls = env->GetObjectClass(thiz);
-    jfieldID fid = env->GetFieldID(cls, "handle", "J");
-    djvu_t djvu = (djvu_t) env->GetLongField(thiz, fid);
-    GP<DjVmDir::File> file = djvu->doc->get_djvm_dir()->get_shared_anno_file();
-    if (!file)
-        return NULL;
-    const GUTF8String id = file->get_load_name();
-    GP<DjVuFile> df = djvu->doc->get_djvu_file(id);
-    if (!df)
-        return NULL;
-    GP<ByteStream> bs = df->get_anno();
-    if (!bs)
-        return NULL;
-    GP<DjVuAnno> anno = DjVuAnno::create();
-    anno->decode(bs);
-    const GUTF8String str = anno->ant->metadata["Title"];
-    return env->NewStringUTF((const char *) str);
-}
-
-JNIEXPORT jstring JNICALL
-Java_com_github_axet_djvulibre_DjvuLibre_getAuthor(JNIEnv *env, jobject thiz) {
+Java_com_github_axet_djvulibre_DjvuLibre_getMeta(JNIEnv *env, jobject thiz, jstring meta) {
     jclass cls = env->GetObjectClass(thiz);
     jfieldID fid = env->GetFieldID(cls, "handle", "J");
     djvu_t djvu = (djvu_t) env->GetLongField(thiz, fid);
@@ -224,8 +207,60 @@ Java_com_github_axet_djvulibre_DjvuLibre_getAuthor(JNIEnv *env, jobject thiz) {
         return NULL;
     GP<DjVuAnno> anno = DjVuAnno::create();
     anno->decode(bs);
-    const GUTF8String str = anno->ant->metadata["Author"];
+    const char *m = env->GetStringUTFChars(meta, 0);
+    const GUTF8String str = anno->ant->metadata[m];
+    env->ReleaseStringUTFChars(meta, m);
     return env->NewStringUTF((const char *) str);
+}
+
+JNIEXPORT jobject JNICALL
+Java_com_github_axet_djvulibre_DjvuLibre_getText(JNIEnv *env, jobject thiz, jint page, jint type) {
+    jclass cls = env->GetObjectClass(thiz);
+    jfieldID fid = env->GetFieldID(cls, "handle", "J");
+    djvu_t djvu = (djvu_t) env->GetLongField(thiz, fid);
+    GP<DjVmDir> dir = djvu->doc->get_djvm_dir();
+    int pos = dir->get_page_pos(page);
+    GPList<DjVmDir::File> pages = dir->get_files_list();
+    GP<DjVmDir::File> file = pages[pages.nth(pos)];
+    if (!file)
+        return NULL;
+    const GUTF8String &id = file->get_load_name();
+    GP<DjVuFile> df = djvu->doc->get_djvu_file(id);
+    if (!df)
+        return NULL;
+    GP<ByteStream> bs = df->get_text();
+    if (!bs)
+        return NULL;
+    GP<DjVuText> text = DjVuText::create();
+    text->decode(bs);
+
+    jclass stringClass = env->FindClass("java/lang/String");
+    jclass rectClass = env->FindClass("android/graphics/Rect");
+    jmethodID rectInit = env->GetMethodID(rectClass, "<init>", "(IIII)V");
+    jclass textClass = env->FindClass("com/github/axet/djvulibre/DjvuLibre$Text");
+    jmethodID textInit = env->GetMethodID(textClass, "<init>",
+                                          "([Ljava/lang/String;[Landroid/graphics/Rect;)V");
+
+    GList<DjVuTXT::Zone *> zone_list;
+    text->txt->get_zones(type, &text->txt->page_zone, zone_list);
+
+    jobjectArray rr = env->NewObjectArray(zone_list.size(), rectClass, 0);
+    jobjectArray ss = env->NewObjectArray(zone_list.size(), stringClass, 0);
+
+    int e = 0;
+    for (GPosition i = zone_list.firstpos(); !!i; ++i, ++e) {
+        DjVuTXT::Zone *zone = zone_list[i];
+        jobject r = env->NewObject(rectClass, rectInit, zone->rect.xmin, zone->rect.ymin,
+                                   zone->rect.xmax, zone->rect.ymax);
+        GUTF8String sub = text->txt->textUTF8.substr(zone->text_start, zone->text_length);
+        jstring s = env->NewStringUTF(sub);
+        env->SetObjectArrayElement(rr, e, r);
+        env->SetObjectArrayElement(ss, e, s);
+        env->DeleteLocalRef(r);
+        env->DeleteLocalRef(s);
+    }
+
+    return env->NewObject(textClass, textInit, ss, rr);
 }
 
 JNIEXPORT jobject JNICALL
@@ -254,7 +289,7 @@ Java_com_github_axet_djvulibre_DjvuLibre_getPageInfo(JNIEnv *env, jobject thiz, 
 JNIEXPORT void JNICALL
 Java_com_github_axet_djvulibre_DjvuLibre_renderPage(JNIEnv *env, jobject thiz, jobject bm,
                                                     jint pageIndex, jint sx, jint sy, jint sw,
-                                                    jint sh, int dx, int dy, int dw, int dh) {
+                                                    jint sh, jint dx, jint dy, jint dw, jint dh) {
     jclass cls = env->GetObjectClass(thiz);
     jfieldID fid = env->GetFieldID(cls, "handle", "J");
     djvu_t djvu = (djvu_t) env->GetLongField(thiz, fid);
@@ -323,12 +358,13 @@ Java_com_github_axet_djvulibre_DjvuLibre_close(JNIEnv *env, jobject thiz) {
     jclass cls = env->GetObjectClass(thiz);
     jfieldID fid = env->GetFieldID(cls, "handle", "J");
     djvu_t djvu = (djvu_t) env->GetLongField(thiz, fid);
-    delete djvu;
-    env->SetLongField(thiz, fid, 0);
-    return;
+    if (djvu != 0) {
+        delete djvu;
+        env->SetLongField(thiz, fid, 0);
+    }
 }
 
-JNIEXPORT jobject JNICALL
+JNIEXPORT jobjectArray JNICALL
 Java_com_github_axet_djvulibre_DjvuLibre_getBookmarks(JNIEnv *env, jobject thiz) {
     jclass cls = env->GetObjectClass(thiz);
     jfieldID fid = env->GetFieldID(cls, "handle", "J");
@@ -354,20 +390,21 @@ Java_com_github_axet_djvulibre_DjvuLibre_getBookmarks(JNIEnv *env, jobject thiz)
     for (int i = 0; i < count; i++) {
         GP<DjVmNav::DjVuBookMark> entry;
         nav->getBookMark(entry, i);
-        GURL url = GURL::UTF8(entry->url, djvu->doc->get_init_url()); // djvufileurl://0x7ca03d6000/document.djvu/p0268.djvu
+        GURL url = GURL::UTF8(entry->url,
+                              djvu->doc->get_init_url()); // djvufileurl://0x7ca03d6000/document.djvu/p0268.djvu
         int page = djvu->doc->url_to_page(url);
         if (page == -1) {
-          for (const char *ptr = entry->url; *ptr; ptr++) {
-              if (*ptr == '#') {
-                  ptr++;
-                  url = GURL::UTF8(ptr, djvu->doc->get_init_url()); // #file.djvu or #345
-                  page = djvu->doc->url_to_page(url);
-                  if (page == -1) {
-                      page = atoi(ptr) - 1;
-                  }
-                  break;
-              }
-          }
+            for (const char *ptr = entry->url; *ptr; ptr++) {
+                if (*ptr == '#') {
+                    ptr++;
+                    url = GURL::UTF8(ptr, djvu->doc->get_init_url()); // #file.djvu or #345
+                    page = djvu->doc->url_to_page(url);
+                    if (page == -1) {
+                        page = atoi(ptr) - 1;
+                    }
+                    break;
+                }
+            }
         }
         jobject title = 0;
         if (entry->displayname.is_valid())
