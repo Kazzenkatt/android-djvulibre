@@ -234,32 +234,33 @@ Java_com_github_axet_djvulibre_DjvuLibre_getText(JNIEnv *env, jobject thiz, jint
     GP<DjVuText> text = DjVuText::create();
     text->decode(bs);
 
+    jclass stringClass = env->FindClass("java/lang/String");
     jclass rectClass = env->FindClass("android/graphics/Rect");
     jmethodID rectInit = env->GetMethodID(rectClass, "<init>", "(IIII)V");
     jclass textClass = env->FindClass("com/github/axet/djvulibre/DjvuLibre$Text");
     jmethodID textInit = env->GetMethodID(textClass, "<init>",
-                                          "(Ljava/lang/String;[Lcom/github/axet/djvulibre/DjvuLibre$Bounds;)V");
-    jclass boundsClass = env->FindClass("com/github/axet/djvulibre/DjvuLibre$Bounds");
-    jmethodID boundsInit = env->GetMethodID(boundsClass, "<init>", "(IILandroid/graphics/Rect;)V");
+                                          "([Ljava/lang/String;[Landroid/graphics/Rect;)V");
 
-    jstring string = env->NewStringUTF(text->txt->textUTF8);
     GList<DjVuTXT::Zone *> zone_list;
     text->txt->get_zones(type, &text->txt->page_zone, zone_list);
 
-    jobjectArray bb = env->NewObjectArray(zone_list.size(), boundsClass, 0);
+    jobjectArray rr = env->NewObjectArray(zone_list.size(), rectClass, 0);
+    jobjectArray ss = env->NewObjectArray(zone_list.size(), stringClass, 0);
 
     int e = 0;
     for (GPosition i = zone_list.firstpos(); !!i; ++i, ++e) {
         DjVuTXT::Zone *zone = zone_list[i];
         jobject r = env->NewObject(rectClass, rectInit, zone->rect.xmin, zone->rect.ymin,
                                    zone->rect.xmax, zone->rect.ymax);
-        jobject b = env->NewObject(boundsClass, boundsInit, zone->text_start,
-                                   zone->text_start + zone->text_length, r);
-        env->SetObjectArrayElement(bb, e, b);
+        GUTF8String sub = text->txt->textUTF8.substr(zone->text_start, zone->text_length);
+        jstring s = env->NewStringUTF(sub);
+        env->SetObjectArrayElement(rr, e, r);
+        env->SetObjectArrayElement(ss, e, s);
         env->DeleteLocalRef(r);
-        env->DeleteLocalRef(b);
+        env->DeleteLocalRef(s);
     }
-    return env->NewObject(textClass, textInit, string, bb);
+
+    return env->NewObject(textClass, textInit, ss, rr);
 }
 
 JNIEXPORT jobject JNICALL

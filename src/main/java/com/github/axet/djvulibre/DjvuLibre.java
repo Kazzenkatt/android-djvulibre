@@ -58,23 +58,11 @@ public class DjvuLibre {
         }
     }
 
-    public static class Bounds {
-        public int start;
-        public int end;
-        public Rect rect;
-
-        public Bounds(int s, int e, Rect r) {
-            start = s;
-            end = e;
-            rect = r;
-        }
-    }
-
     public static class Text {
-        public String text;
-        public Bounds[] bounds;
+        public String[] text;
+        public Rect[] bounds;
 
-        public Text(String t, Bounds[] b) {
+        public Text(String[] t, Rect[] b) {
             text = t;
             bounds = b;
         }
