@@ -32,13 +32,14 @@ android {
         minSdkVersion 9
         targetSdkVersion 25
         versionCode 15
-        versionName "0.1.1"
+        versionName "0.1.2"
 
         consumerProguardFiles 'consumer-proguard-rules.pro'
         testInstrumentationRunner "android.support.test.runner.AndroidJUnitRunner"
         externalNativeBuild {
             cmake {
                 cppFlags ""
+				abiFilters 'x86', 'x86_64', 'armeabi', 'armeabi-v7a'
             }
         }
     }
@@ -140,6 +141,6 @@ dependencies {
     androidTestImplementation('com.android.support.test.espresso:espresso-core:2.2.2', {
         exclude group: 'com.android.support', module: 'support-annotations'
     })
-    api 'com.github.axet:libdjvu:3.5.27-3'
+    api 'com.github.axet:libdjvu:3.5.27-4'
     testImplementation 'junit:junit:4.12'
 }
