@@ -10,12 +10,12 @@
 #include <DjVmDir.h>
 #include <DjVuNavDir.h>
 #include <DjVuDocument.h>
+#include <DjVuFileCache.h>
 #include <DjVmNav.h>
 #include <DjVuText.h>
 
 #include <ddjvuapi.h>
 
-#include <android/log.h>
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
 #include <android/bitmap.h>
@@ -62,6 +62,7 @@ public:
 };
 
 typedef struct {
+    GP<DjVuFileCache> cache;
     GP<DjVuDocument> doc;
 } djvu, *djvu_t;
 
@@ -173,12 +174,21 @@ Java_com_github_axet_djvulibre_DjvuLibre_create(JNIEnv *env, jobject thiz) {
     GP<ByteStream> b = GP<ByteStream>(new JavaInputStream(env, thiz));
     if (env->ExceptionOccurred() != NULL)
         return;
-    djvu->doc = DjVuDocument::create(b);
+    djvu->cache = DjVuFileCache::create();
+    djvu->doc = DjVuDocument::create(b, 0, djvu->cache);
     if (!djvu->doc) {
         env->ThrowNew(env->FindClass("java/lang/RuntimeException"), "doc null");
         return;
     }
     djvu->doc->wait_get_pages_num(); // wait until doc loaded
+}
+
+JNIEXPORT void JNICALL
+Java_com_github_axet_djvulibre_DjvuLibre_setCacheSize(JNIEnv *env, jobject thiz, jint size) {
+    jclass cls = env->GetObjectClass(thiz);
+    jfieldID fid = env->GetFieldID(cls, "handle", "J");
+    djvu_t djvu = (djvu_t) env->GetLongField(thiz, fid);
+    djvu->cache->set_max_size(size);
 }
 
 JNIEXPORT jint JNICALL
