@@ -77,6 +77,8 @@ public class DjvuLibre {
 
     public native void create();
 
+    public native void setCacheSize(int size);
+
     public native String getMeta(String key);
 
     public native Text getText(int page, int zone_type);
