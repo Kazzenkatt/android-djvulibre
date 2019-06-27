@@ -1,25 +1,25 @@
 buildscript {
     repositories {
-        jcenter()
         mavenLocal()
+        jcenter()
         google()
     }
     dependencies {
-        classpath 'com.android.tools.build:gradle:3.2.1'
-        classpath 'com.github.dcendents:android-maven-gradle-plugin:2.1'
+        classpath 'com.android.tools.build:gradle:3.4.1'
+        classpath 'digital.wup:android-maven-publish:3.6.2'
     }
 }
 
 repositories {
-    jcenter()
     mavenLocal()
+    jcenter()
     google()
 }
 
 apply plugin: 'com.android.library'
 apply plugin: 'maven'
 apply plugin: 'signing'
-apply plugin: 'com.github.dcendents.android-maven' // 'gralde install' task
+apply plugin: 'digital.wup.android-maven-publish' // 'gradle publishToMavenLocal' and 'publish' tasks
 
 android {
     compileSdkVersion 25
@@ -31,15 +31,14 @@ android {
     defaultConfig {
         minSdkVersion 9
         targetSdkVersion 25
-        versionCode 16
-        versionName "0.1.2"
+        versionCode 17
+        versionName "0.1.3"
 
         consumerProguardFiles 'consumer-proguard-rules.pro'
         testInstrumentationRunner "android.support.test.runner.AndroidJUnitRunner"
         externalNativeBuild {
             cmake {
-                cppFlags ""
-				abiFilters 'x86', 'x86_64', 'armeabi', 'armeabi-v7a'
+                abiFilters "armeabi", "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
             }
         }
     }
@@ -51,7 +50,6 @@ android {
         }
         release {
             minifyEnabled false
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
     externalNativeBuild {
@@ -60,6 +58,8 @@ android {
         }
     }
 }
+
+// https://docs.gradle.org/current/userguide/publishing_maven.html
 
 task javadoc(type: Javadoc) {
     source = android.sourceSets.main.java.srcDirs
@@ -77,70 +77,64 @@ task sourcesJar(type: Jar) {
     from android.sourceSets.main.java.srcDirs
 }
 
-artifacts {
-    archives javadocJar, sourcesJar
-}
-
-signing {
-    sign configurations.archives
-}
-
-group = "com.github.axet"
-archivesBaseName = "djvulibre"
-version = android.defaultConfig.versionName
-
 def prop(String name) {
     project.hasProperty(name) ? project.getProperty(name) : null
 }
 
-uploadArchives {
-    repositories {
-        mavenDeployer {
-            beforeDeployment { MavenDeployment deployment -> signing.signPom(deployment) }
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            groupId 'com.github.axet'
+            artifactId 'djvulibre'
+            version android.defaultConfig.versionName
 
-            repository(url: "https://oss.sonatype.org/service/local/staging/deploy/maven2/") {
-                authentication(userName: prop('ossrhUsername'), password: prop('ossrhPassword'))
-            }
+            from components.android
+            artifact sourcesJar
+            artifact javadocJar
 
-            snapshotRepository(url: "https://oss.sonatype.org/content/repositories/snapshots/") {
-                authentication(userName: prop('ossrhUsername'), password: prop('ossrhPassword'))
-            }
-
-            pom.project {
-                name 'android djvulibre'
-                packaging 'jar'
-                description 'android djvulibre.'
-                url 'https://gitlab.com/axet/android-djvulibre'
-
-                scm {
-                    connection 'scm:git:https://gitlab.com/axet/android-djvulibre'
-                    developerConnection 'scm:git:https://gitlab.com/axet/android-djvulibre'
-                    url 'https://gitlab.com/axet/android-djvulibre'
-                }
-
+            pom {
+                name = 'android djvulibre'
+                description = 'android djvulibre.'
+                url = 'https://gitlab.com/axet/android-djvulibre'
                 licenses {
                     license {
-                        name 'GNU GENERAL PUBLIC LICENSE 2+'
-                        url 'https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html'
+                        name = 'GNU GENERAL PUBLIC LICENSE 2+'
+                        url = 'https://www.gnu.org/licenses/old-licenses/gpl-2.0.en.html'
                     }
                 }
-
                 developers {
                     developer {
-                        id 'axet'
-                        name 'Alexey Kuznetsov'
-                        email 'axet@me.com'
+                        id = 'axet'
+                        name = 'Alexey Kuznetsov'
+                        email = 'axet@me.com'
                     }
                 }
+                scm {
+                    connection = 'scm:git:https://gitlab.com/axet/android-djvulibre'
+                    developerConnection = 'scm:git:https://gitlab.com/axet/android-djvulibre'
+                    url = 'https://gitlab.com/axet/android-djvulibre'
+                }
+            }
+        }
+    }
+    repositories {
+        maven {
+            def releasesRepoUrl = "https://oss.sonatype.org/service/local/staging/deploy/maven2/"
+            def snapshotsRepoUrl = "https://oss.sonatype.org/content/repositories/snapshots/"
+            url = version.endsWith('SNAPSHOT') ? snapshotsRepoUrl : releasesRepoUrl
+            credentials {
+                username prop('ossrhUsername')
+                password prop('ossrhPassword')
             }
         }
     }
 }
 
+signing {
+    sign publishing.publications.mavenJava
+}
+
 dependencies {
-    androidTestImplementation('com.android.support.test.espresso:espresso-core:2.2.2', {
-        exclude group: 'com.android.support', module: 'support-annotations'
-    })
     api 'com.github.axet:libdjvu:3.5.27-4'
     testImplementation 'junit:junit:4.12'
 }

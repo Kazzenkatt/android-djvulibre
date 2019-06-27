@@ -28,11 +28,11 @@ public class DjvuLibre {
     public static final int ZONE_WORD = 6;
     public static final int ZONE_CHARACTER = 7;
 
-    private long handle;
+    protected long handle;
 
-    FileDescriptor fd;
-    FileInputStream is;
-    FileChannel fc;
+    protected FileDescriptor fd;
+    protected FileInputStream is;
+    protected FileChannel fc;
 
     public static class Page {
         public int width;
@@ -91,7 +91,7 @@ public class DjvuLibre {
 
     public native Bookmark[] getBookmarks();
 
-    private byte[] read(int len) {
+    protected byte[] read(int len) {
         ByteBuffer bb = ByteBuffer.allocate(len);
         try {
             int r = fc.read(bb);
@@ -106,7 +106,7 @@ public class DjvuLibre {
         }
     }
 
-    private long tell() {
+    protected long tell() {
         try {
             return fc.position();
         } catch (IOException e) {
