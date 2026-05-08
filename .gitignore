@@ -1,2 +1,9 @@
-.externalNativeBuild
+build/
+.gradle/
+.cxx/
 local.properties
+*.iml
+.idea/
+build/
+*/build/
+.cxx/

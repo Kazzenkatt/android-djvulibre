@@ -1,0 +1,7 @@
+com.github.axet.djvulibre-pngs-0 C:\dev\AndroidStudioProjects\Project05\build\generated\res\pngs\release
+com.github.axet.djvulibre-resValues-1 C:\dev\AndroidStudioProjects\Project05\build\generated\res\resValues\release
+com.github.axet.djvulibre-mergeReleaseResources-2 C:\dev\AndroidStudioProjects\Project05\build\intermediates\incremental\release\mergeReleaseResources\merged.dir
+com.github.axet.djvulibre-mergeReleaseResources-3 C:\dev\AndroidStudioProjects\Project05\build\intermediates\incremental\release\mergeReleaseResources\stripped.dir
+com.github.axet.djvulibre-release-4 C:\dev\AndroidStudioProjects\Project05\build\intermediates\merged_res\release\mergeReleaseResources
+com.github.axet.djvulibre-main-5 C:\dev\AndroidStudioProjects\Project05\src\main\res
+com.github.axet.djvulibre-release-6 C:\dev\AndroidStudioProjects\Project05\src\release\res

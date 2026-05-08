@@ -1,4 +1,10 @@
-cmake_minimum_required(VERSION 3.4.1)
+cmake_minimum_required(VERSION 3.10.2)
+
+# Add 16 KB page size support
+set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,-z,max-page-size=16384")
+
+# Allow deprecated 'register' keyword
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-register")
 
 add_library( djvulibrejni
 
@@ -12,7 +18,9 @@ add_definitions( -DHAVE_CONFIG_H )
 
 # one day we will be able to replace those lines with find_library(djvulibre-lib djvulibre)
 add_library(djvulibre SHARED IMPORTED)
-string(REPLACE "/android-djvulibre/intermediates/" "/libdjvu/intermediates/" DJVU_TARGET "${CMAKE_LIBRARY_OUTPUT_DIRECTORY}/libdjvu.so")
+# Use the libdjvu project's output directory
+get_filename_component(PROJECT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}" ABSOLUTE)
+set(DJVU_TARGET "${PROJECT_ROOT}/libdjvu/build/intermediates/cxx/${CMAKE_BUILD_TYPE}/4m1f6u2g/obj/${ANDROID_ABI}/libdjvu.so")
 include_directories(libdjvu/src/main/cpp)
 set_target_properties(djvulibre PROPERTIES IMPORTED_LOCATION ${DJVU_TARGET})
 

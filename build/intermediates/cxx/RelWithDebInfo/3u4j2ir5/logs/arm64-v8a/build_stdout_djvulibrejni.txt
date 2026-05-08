@@ -1,0 +1,3 @@
+ninja: Entering directory `C:\dev\AndroidStudioProjects\Project05\.cxx\RelWithDebInfo\3u4j2ir5\arm64-v8a'
+[1/2] Building CXX object CMakeFiles/djvulibrejni.dir/src/main/cpp/jni.cpp.o
+[2/2] Linking CXX shared library C:\dev\AndroidStudioProjects\Project05\build\intermediates\cxx\RelWithDebInfo\3u4j2ir5\obj\arm64-v8a\libdjvulibrejni.so
